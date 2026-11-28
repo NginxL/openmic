@@ -333,8 +333,6 @@ struct HistoryView: View {
     /// Show only transcripts dictated into this app. nil shows all.
     @State private var app: String?
 
-    static let wide: CGFloat = 1400
-
     private var filtered: [Entry] {
         store.entries.filter { e in
             (app == nil || e.app == app)
@@ -357,15 +355,13 @@ struct HistoryView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        // One stacked layout at every size. Wide windows show transcripts in two columns.
-        GeometryReader { geo in
-            transcripts(columns: geo.size.width >= Self.wide ? 2 : 1)
-        }
+        // The window has a fixed width (HistoryWindow.width), so one column always fits.
+        transcripts(columns: 1)
         .background(.background)
         .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
         .toolbar { toolbar }
         .navigationTitle("Dictate")
-        .frame(minWidth: 720, minHeight: 560)
+        .frame(width: HistoryWindow.width).frame(minHeight: 560)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -404,7 +400,7 @@ struct HistoryView: View {
                         StatTiles(columns: 4)
                         HStack(alignment: .top, spacing: 14) {
                             WeekTile().frame(maxWidth: .infinity)
-                            AppsTile(selection: $app, limit: 5).frame(width: columns > 1 ? 420 : 280)
+                            AppsTile(selection: $app, limit: 5).frame(width: 280)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
