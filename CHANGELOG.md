@@ -4,10 +4,27 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+### Changed
+- The History window is now the Dictate dashboard: larger stat tiles, this week's chart, top apps, and transcripts as cards with bigger text. Rows show labeled Paste, Copy and Delete buttons on hover, and Show more expands at once. The window opens at 1000 pt in a compact layout. From 1280 pt wide, a Mail-style sidebar lists every app as a filter beside one column of transcripts. App chips filter transcripts by app. A sun and moon button switches between light and dark.
+- "Restore clipboard after pasting" is on by default for new installs.
+
 ### Added
+- Extension popup with the health check and a Start dictation button. Clicking the toolbar icon no longer starts recording at once.
+- Settings button in the History window toolbar.
+- Health check: the panel warns when the ChatGPT tab is missing, asleep, logged out or has no dictation button, with a fix button. Reload the extension and the ChatGPT tab after updating.
+- History rows have a Paste button that pastes the transcript into the last app you used.
+- Shift + dictation key, or the new panel button, pastes the last transcript again into the last app you used.
+- Dictionary tab in Settings: one list of "When I say" and "Type" pairs that fixes words and expands shortcuts such as "my email".
+- Unit tests (`swift test` in `mac/`).
 - README screenshots, generated from real views by a snapshot mode and `scripts/screenshots.sh`.
 
 ### Fixed
+- Stopping without speaking no longer leaves the app stuck on Transcribing. The extension follows ChatGPT's own state: it finishes when ChatGPT's mic button returns, and reports "No speech detected" if no text came. Slow transcriptions are never cut short; a 5-minute cap is the only limit. The panel button cancels while transcribing.
+- The health check runs only during a dictation and for 1 minute after, instead of every 4 seconds all day.
+- A recording lost track of, for example after a password prompt, is found within seconds. The app takes it over so the next key press stops and pastes it. If ChatGPT stops on its own, the app shows an error instead of waiting.
+- A missed key release no longer cancels the next recording.
 - Settings window cut off the Output section.
 
 ## [0.3.1] - 2026-11-29
@@ -37,5 +54,6 @@ First public pre-release.
 - Rate limits: click jitter, minimum gap, hourly cap, single tab.
 - `install.sh` for one-command setup with a stable local signing identity.
 
+[0.4.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.4.0
 [0.3.1]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.1
 [0.3.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.0

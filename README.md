@@ -35,6 +35,8 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 - **Pastes for you.** The transcript goes into the app you were using when you started.
 - **Floating status pill.** A live mic waveform while recording, a wave while ChatGPT transcribes, then "Pasted".
 - **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps.
+- **Health check.** The menu bar panel warns when the ChatGPT tab is missing, asleep or logged out, with a one-click fix.
+- **Dictionary.** Fix words ChatGPT gets wrong, such as names and product terms, and add shortcuts: say "my email" and your address is typed.
 - **Settings.** Appearance, launch at login, hotkey, auto-stop length, sounds, paste or copy only, clipboard restore and history retention.
 - **Rate limits.** One tab, randomized click timing, at least 3 seconds between dictations and at most 60 per hour.
 
@@ -46,7 +48,7 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/pill-standby.png" width="200" alt="Standby pill"> | <img src="docs/screenshots/pill-listening.png" width="200" alt="Listening pill"> | <img src="docs/screenshots/pill-transcribing.png" width="200" alt="Transcribing pill"> | <img src="docs/screenshots/pill-pasted.png" width="140" alt="Pasted pill"> |
 
-**History.** Search, day groups, stats, and copy or delete on hover.
+**Dashboard.** Stats, this week's chart, top apps and searchable history, with paste, copy or delete on hover.
 
 <img src="docs/screenshots/history.png" width="720" alt="History window">
 
@@ -110,11 +112,12 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Tap the dictation key | Start recording. Tap again to stop and paste. |
 | Hold the dictation key | Talk while holding. Release to stop and paste. |
 | Esc while recording | Cancel. Nothing is pasted. |
+| Shift + dictation key | Paste the last transcript again. |
 | Dictation key with another key | Treated as typing, so the recording is cancelled. |
 | Click the menu bar waveform | Status, stats, recent transcripts. |
 | Click the app icon | Open History. |
 
-`⌘⇧1` in Chrome also toggles dictation. Without the app running, it copies the transcript to the clipboard.
+`⌘⇧1` in Chrome also toggles dictation. Without the app running, it copies the transcript to the clipboard. Clicking the extension's toolbar icon opens a popup with the health check and a Start dictation button.
 
 ## Settings
 
@@ -131,11 +134,13 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Restore clipboard after pasting | On, Off | On |
 | Keep transcripts | Forever, 1, 7, 30, 90 days | Forever |
 
+The Dictionary tab is one list of "When I say" and "Type" pairs. Each phrase is replaced wherever it appears, matching whole words and ignoring case. Saying only the phrase types just the replacement.
+
 ## Privacy
 
 - Audio goes to ChatGPT, exactly as when you click the mic yourself.
 - Dictate reads the mic level only to draw the waveform. It never records or stores audio.
-- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` with owner-only permissions (600) and never leave your Mac.
+- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` with owner-only permissions (600) and never leave your Mac. Dictionary rules are stored next to it in `dictionary.json`.
 - No analytics and no network calls besides the local WebSocket.
 
 ## Troubleshooting
@@ -170,6 +175,7 @@ install.sh        first-time setup
 ```sh
 mac/build.sh             # rebuild and reinstall the app
 scripts/screenshots.sh   # regenerate docs/screenshots with sample data
+(cd mac && swift test)  # run unit tests
 ```
 
 `scripts/screenshots.sh` backs up your history, loads sample transcripts, runs the app in snapshot mode (`DICTATE_SNAPSHOTS=<dir>`), and restores your history.

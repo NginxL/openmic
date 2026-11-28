@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor
 final class HistoryWindow: NSObject, NSWindowDelegate {
     static let shared = HistoryWindow()
+    /// Default width. The compact layout is designed for it.
+    static let width: CGFloat = 1000
     var store: Store?
     private var window: NSWindow?
 
@@ -15,13 +17,14 @@ final class HistoryWindow: NSObject, NSWindowDelegate {
             let host = NSHostingController(rootView: HistoryView().environmentObject(store))
             host.sceneBridgingOptions = [.toolbars, .title]
             let w = NSWindow(contentViewController: host)
-            w.title = "History"
+            w.title = "Dictate"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            w.setContentSize(NSSize(width: 720, height: 600))
+            w.setContentSize(NSSize(width: HistoryWindow.width, height: 800))
+            w.contentMinSize = NSSize(width: 760, height: 560)
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.center()
-            w.setFrameAutosaveName("History")
+            w.setFrameAutosaveName("Dashboard")
             window = w
         }
         NSApp.setActivationPolicy(.regular)

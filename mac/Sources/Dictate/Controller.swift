@@ -1,6 +1,25 @@
 import AppKit
 import ApplicationServices
 
+/// What the extension found in the ChatGPT tab.
+struct Health: Equatable {
+    var tab: Bool
+    var ready: Bool
+    var loggedIn: Bool
+    var mic: Bool
+
+    enum Fix: String { case openTab = "Open ChatGPT", reloadTab = "Reload tab", showTab = "Show tab" }
+
+    /// The first problem, with the fix to offer. nil when all is well.
+    var problem: (message: String, fix: Fix)? {
+        if !tab { return ("No ChatGPT tab is open.", .openTab) }
+        if !ready { return ("The ChatGPT tab is asleep or still loading.", .reloadTab) }
+        if !loggedIn { return ("You are logged out of ChatGPT. Log in, then check again.", .showTab) }
+        if !mic { return ("ChatGPT's dictation button was not found.", .reloadTab) }
+        return nil
+    }
+}
+
 /// Dictation state machine: hotkey in, extension commands out, paste and history at the end.
 @MainActor
 final class Controller: ObservableObject {
@@ -12,8 +31,11 @@ final class Controller: ObservableObject {
     /// A press held longer than this is push-to-talk: releasing it stops.
     static let holdThreshold: TimeInterval = 0.4
 
-    @Published var state: State = .idle { didSet { syncPill() } }
-    @Published var connected = false
+    @Published var state: State = .idle { didSet { syncPill(); stateChangedAt = Date() } }
+    private var stateChangedAt = Date()
+    @Published var connected = false { didSet { if connected { checkHealth() } else { health = nil } } }
+    /// Last health report from the extension. nil until the first reply.
+    @Published private(set) var health: Health?
     @Published var axTrusted = AXIsProcessTrusted()
     @Published private(set) var pillPhase: PillPhase?
     /// The extension is loading a fresh ChatGPT tab before it can record.
@@ -56,7 +78,18 @@ final class Controller: ObservableObject {
         hotkey.onUp = { [weak self] held in self?.keyUp(held) }
         hotkey.onChord = { [weak self] in self?.chord() }
         hotkey.onEscape = { [weak self] in self?.cancel() }
+        hotkey.onRepaste = { [weak self] in self?.repasteLast() }
+        Paster.trackFrontmostApp()
         hotkey.start()
+        // Read-only check of the ChatGPT tab, so a recording this app lost track of is found again.
+        // Runs only during a dictation and for a minute after; otherwise nothing is polled.
+        Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if case .idle = self.state, Date().timeIntervalSince(self.stateChangedAt) > 60 { return }
+                self.checkHealth()
+            }
+        }
 
         if !axTrusted { requestAccessibility() }
         // Pick up the permission once granted, without a relaunch.
@@ -130,8 +163,53 @@ final class Controller: ObservableObject {
         switch state {
         case .idle, .failed: startedByThisPress = false; start()
         case .starting, .recording: stop()
-        case .transcribing: break
+        case .transcribing: cancel(force: true)
         }
+    }
+
+    /// Fixes a mismatch between this app and the ChatGPT tab, for example after a password prompt
+    /// interrupted a recording. Waits 8 seconds after any state change so normal transitions settle.
+    private func reconcile(tabRecording: Bool?, ready: Bool) {
+        guard ready, let tabRecording, Date().timeIntervalSince(stateChangedAt) > 8 else { return }
+        switch state {
+        case .idle, .failed where tabRecording:
+            // ChatGPT is still recording. Take it over so the next key press stops it and pastes.
+            guard tabRecording else { return }
+            sid = UUID().uuidString
+            targetApp = Paster.lastExternalApp
+            pendingStop = false
+            flash = nil
+            startedAt = Date()
+            meter.start()
+            state = .recording(since: startedAt!)
+            autoStop?.invalidate()
+            autoStop = Timer.scheduledTimer(withTimeInterval: Prefs.maxRecording, repeats: false) { [weak self] _ in
+                Task { @MainActor in self?.stop() }
+            }
+        case .recording where !tabRecording:
+            autoStop?.invalidate()
+            fail("Recording stopped in ChatGPT")
+        default:
+            break
+        }
+    }
+
+    func checkHealth() {
+        guard connected else { return }
+        bridge.send(["cmd": "health"])
+    }
+
+    /// Runs a fix in Chrome. The extension reports health again after reloading.
+    func apply(_ fix: Health.Fix) {
+        bridge.send(["cmd": fix == .showTab ? "showTab" : "reloadTab"])
+    }
+
+    /// Pastes the newest transcript again into the last app that was in front.
+    func repasteLast() {
+        guard let text = store.entries.first?.text else { return fail("No transcript to paste") }
+        if case .idle = state {} else if case .failed = state {} else { return }
+        showFlash(.pasted, for: 1.2)
+        Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
     }
 
     func start() {
@@ -159,12 +237,13 @@ final class Controller: ObservableObject {
 
     /// Esc: drop everything now. The extension discards the recording in the background,
     /// and any late result is ignored because the session id changes.
-    func cancel() {
+    /// `force` cancels while transcribing even when the Esc setting is off (the panel button).
+    func cancel(force: Bool = false) {
         switch state {
         case .starting, .recording:
             bridge.send(["cmd": "cancel", "sid": sid])
         case .transcribing:
-            guard Prefs.escDuringTranscribing else { return }
+            guard force || Prefs.escDuringTranscribing else { return }
         default:
             return
         }
@@ -192,12 +271,17 @@ final class Controller: ObservableObject {
     private func handle(_ m: [String: Any]) {
         let event = m["event"] as? String
         if let s = m["sid"] as? String, s != sid { return }
-        if m["sid"] == nil, !["hello", "hotkey", "ping"].contains(event ?? "") { return }
+        if m["sid"] == nil, !["hello", "hotkey", "ping", "health"].contains(event ?? "") { return }
         switch event {
         case "hello":
             connected = true
         case "hotkey":
             toggle()
+        case "health":
+            let h = Health(tab: m["tab"] as? Bool ?? false, ready: m["ready"] as? Bool ?? false,
+                           loggedIn: m["loggedIn"] as? Bool ?? false, mic: m["mic"] as? Bool ?? false)
+            if h != health { health = h }  // redraw the panel only on change
+            reconcile(tabRecording: m["recording"] as? Bool, ready: m["ready"] as? Bool ?? false)
         case "opening":
             openingTab = true
         case "recording":
@@ -213,10 +297,18 @@ final class Controller: ObservableObject {
         case "transcribing":
             meter.stop()
             state = .transcribing
+            // Safety net only: the extension waits for ChatGPT and gives up after 5 minutes.
+            let waiting = sid
+            DispatchQueue.main.asyncAfter(deadline: .now() + 330) { [weak self] in
+                guard let self, self.state == .transcribing, self.sid == waiting else { return }
+                self.sid = ""
+                self.fail("No transcript from ChatGPT")
+            }
         case "done":
-            let text = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let raw = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = RuleStore.shared.apply(to: raw)
             let secs = startedAt.map { Date().timeIntervalSince($0) } ?? 0
-            guard !text.isEmpty else { return fail("Empty transcript") }
+            guard !text.isEmpty else { return fail("No speech detected") }
             store.add(Entry(id: UUID(), date: Date(), text: text, seconds: secs,
                             app: targetApp?.localizedName ?? "Unknown",
                             bundleID: targetApp?.bundleIdentifier))

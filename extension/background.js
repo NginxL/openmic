@@ -29,6 +29,9 @@ chrome.runtime.onStartup.addListener(connect);
 // sid ties every event to the session that asked for it, so the app can ignore stale results.
 async function onAppMessage(m) {
   if (!m.cmd) return;
+  if (m.cmd === 'health') return send({ event: 'health', ...(await health()) });
+  if (m.cmd === 'reloadTab') return reloadTab();
+  if (m.cmd === 'showTab') return showTab();
   const sid = m.sid;
   if (m.cmd === 'stop') send({ event: 'transcribing', sid });
   const res = await run(m.cmd, sid);
@@ -104,6 +107,39 @@ async function run(action, sid) {
   }
 }
 
+// ---------- Health check ----------
+// Read-only: never opens a tab, clicks, or counts toward the rate limit.
+async function findTab() {
+  const [pinned] = await chrome.tabs.query({ url: CHATGPT, pinned: true });
+  return pinned || (await chrome.tabs.query({ url: CHATGPT }))[0];
+}
+
+async function health() {
+  const tab = await findTab();
+  if (!tab) return { tab: false };
+  if (tab.discarded || tab.status !== 'complete') return { tab: true, ready: false };
+  try {
+    const res = await dispatch(tab.id, 'health');
+    return { tab: true, ready: true, loggedIn: !!res?.loggedIn, mic: !!res?.mic, recording: !!res?.recording };
+  } catch {
+    return { tab: true, ready: false };
+  }
+}
+
+async function reloadTab() {
+  const tab = await findTab();
+  if (tab) await chrome.tabs.reload(tab.id);
+  else await getTab();
+  setTimeout(async () => send({ event: 'health', ...(await health()) }), 4000);
+}
+
+async function showTab() {
+  const tab = await findTab();
+  if (!tab) return reloadTab();
+  await chrome.tabs.update(tab.id, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true });
+}
+
 // ---------- Chrome hotkey and icon (work without the Mac app) ----------
 async function standaloneToggle() {
   if (appConnected()) return send({ event: 'hotkey' }); // let the app run the full flow
@@ -118,7 +154,19 @@ async function standaloneToggle() {
 }
 
 chrome.commands.onCommand.addListener((cmd) => { if (cmd === 'toggle-dictation') standaloneToggle(); });
-chrome.action.onClicked.addListener(() => standaloneToggle());
+// The toolbar icon opens popup.html, which asks for status and starts dictation through these messages.
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  const handlers = {
+    'popup-status': async () => ({ app: appConnected(), ...(await health()) }),
+    'popup-toggle': async () => { standaloneToggle(); return {}; },
+    'popup-reload': async () => { await reloadTab(); return {}; },
+    'popup-show': async () => { await showTab(); return {}; },
+  };
+  const run = handlers[msg?.type];
+  if (!run) return;
+  run().then(reply);
+  return true;
+});
 
 async function copy(text) {
   if (!(await chrome.offscreen.hasDocument())) {

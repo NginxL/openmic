@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "chatgpt-dictate",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Push-to-talk dictation on Mac through ChatGPT's voice input. Pairs with the Dictate menu bar app.",
   "permissions": [
     "alarms",
@@ -17,7 +17,8 @@
     "default_icon": {
       "16": "icon-16.png",
       "48": "icon-48.png"
-    }
+    },
+    "default_popup": "popup.html"
   },
   "host_permissions": [
     "https://chatgpt.com/*"

@@ -7,4 +7,6 @@ var SEL = {
   never: /voice mode|send|cancel|close/i,
   // The X that discards a recording. Searched only inside the composer form.
   cancelLabel: /cancel|discard/i,
+  // Text on the button ChatGPT shows only to logged-out visitors.
+  loginText: /^log in$/i,
 };

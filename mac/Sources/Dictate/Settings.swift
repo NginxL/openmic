@@ -84,6 +84,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralPane().tabItem { Label("General", systemImage: "gearshape") }
+            DictionaryPane().tabItem { Label("Dictionary", systemImage: "character.book.closed") }
             HistoryPane().tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
             AboutPane().tabItem { Label("About", systemImage: "info.circle") }
         }
@@ -122,7 +123,7 @@ struct GeneralPane: View {
                 Picker("Dictation key", selection: $hotkey) {
                     ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
                 }
-                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels.")
+                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
                     .font(.caption).foregroundStyle(.secondary)
                 if hotkey == HotkeyChoice.fn.rawValue {
                     Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
@@ -157,6 +158,43 @@ struct GeneralPane: View {
             loginError = "Could not change login item: \(error.localizedDescription)"
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+struct DictionaryPane: View {
+    @ObservedObject private var store = RuleStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach($store.rules) { $rule in
+                    HStack(alignment: .top) {
+                        TextField("When I say", text: $rule.from).labelsHidden().frame(width: 150)
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary).padding(.top, 3)
+                        TextField("Type", text: $rule.to, axis: .vertical).labelsHidden().lineLimit(1...4)
+                        Button {
+                            store.rules.removeAll { $0.id == rule.id }
+                        } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).padding(.top, 3)
+                    }
+                }
+                Button("Add") { store.rules.append(Rule(from: "", to: "")) }
+            } header: {
+                HStack {
+                    Text("When I say").frame(width: 150, alignment: .leading)
+                    Text("Type")
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Fix words ChatGPT gets wrong: \"claude mem\" → \"claude-mem\".")
+                    Text("Add shortcuts for text you type often: \"my email\" → your address.")
+                    Text("Phrases match whole words, ignoring case, anywhere in a transcript. Say only the phrase to type just the replacement.")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 440)
     }
 }
 
