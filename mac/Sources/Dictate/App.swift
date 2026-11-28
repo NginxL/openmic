@@ -13,14 +13,15 @@ struct DictateApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            PanelView().environmentObject(store).environmentObject(ctl)
+            PanelView().environmentObject(store).environmentObject(ctl).environmentObject(ctl.meter)
         } label: {
             Image(systemName: ctl.menuIcon)
         }
         .menuBarExtraStyle(.window)
 
-        Window("Dictation history", id: "history") {
+        Window("History", id: "history") {
             HistoryView().environmentObject(store)
         }
+        .defaultSize(width: 720, height: 600)
     }
 }

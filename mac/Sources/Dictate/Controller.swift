@@ -14,18 +14,23 @@ final class Controller: ObservableObject {
     /// A press held longer than this is push-to-talk: releasing it stops.
     static let holdThreshold: TimeInterval = 0.4
 
-    @Published var state: State = .idle
+    @Published var state: State = .idle { didSet { syncPill() } }
     @Published var connected = false
     @Published var axTrusted = AXIsProcessTrusted()
+    @Published private(set) var pillPhase: PillPhase?
 
+    let meter = AudioMeter()
     private let store: Store
     private let bridge = Bridge()
     private let hotkey = Hotkey()
+    private var overlay: OverlayWindow?
     private var targetApp: NSRunningApplication?
     private var startedAt: Date?
     private var startedByThisPress = false
     private var pendingStop = false
     private var autoStop: Timer?
+    private var flash: PillPhase? { didSet { syncPill() } }
+    private var flashToken = UUID()
 
     init(store: Store) {
         self.store = store
@@ -33,6 +38,8 @@ final class Controller: ObservableObject {
     }
 
     private func boot() {
+        overlay = OverlayWindow(controller: self)
+
         bridge.onConnectionChange = { [weak self] up in self?.connected = up }
         bridge.onMessage = { [weak self] m in self?.handle(m) }
         bridge.start()
@@ -58,6 +65,27 @@ final class Controller: ObservableObject {
     func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    // MARK: pill
+
+    private func syncPill() {
+        switch state {
+        case .starting: pillPhase = .listening(since: Date())
+        case .recording(let since): pillPhase = .listening(since: since)
+        case .transcribing: pillPhase = .transcribing
+        case .idle, .failed: pillPhase = flash
+        }
+    }
+
+    private func showFlash(_ p: PillPhase, for seconds: Double) {
+        let token = UUID()
+        flashToken = token
+        flash = p
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.flashToken == token else { return }
+            self.flash = nil
+        }
     }
 
     // MARK: hotkey
@@ -102,7 +130,10 @@ final class Controller: ObservableObject {
         let front = NSWorkspace.shared.frontmostApplication
         targetApp = front?.bundleIdentifier == Bundle.main.bundleIdentifier ? nil : front
         pendingStop = false
+        flash = nil
+        overlay?.reposition()
         state = .starting
+        meter.start()
         bridge.send(["cmd": "start"])
     }
 
@@ -110,6 +141,7 @@ final class Controller: ObservableObject {
         if state == .starting { pendingStop = true; return }
         guard case .recording = state else { return }
         autoStop?.invalidate()
+        meter.stop()
         state = .transcribing
         NSSound(named: "Pop")?.play()
         bridge.send(["cmd": "stop"])
@@ -119,6 +151,7 @@ final class Controller: ObservableObject {
         switch state {
         case .starting, .recording:
             autoStop?.invalidate()
+            meter.stop()
             state = .transcribing
             bridge.send(["cmd": "cancel"])
         default: break
@@ -126,7 +159,9 @@ final class Controller: ObservableObject {
     }
 
     private func fail(_ msg: String) {
+        meter.stop()
         NSSound(named: "Basso")?.play()
+        showFlash(.error(msg), for: 3.5)
         state = .failed(msg)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             if case .failed = self?.state { self?.state = .idle }
@@ -150,15 +185,17 @@ final class Controller: ObservableObject {
             }
             if pendingStop { stop() }
         case "transcribing":
+            meter.stop()
             state = .transcribing
         case "done":
             let text = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let secs = startedAt.map { Date().timeIntervalSince($0) } ?? 0
-            state = .idle
             guard !text.isEmpty else { return fail("Empty transcript") }
             store.add(Entry(id: UUID(), date: Date(), text: text, seconds: secs,
                             app: targetApp?.localizedName ?? "Unknown",
                             bundleID: targetApp?.bundleIdentifier))
+            showFlash(.pasted, for: 1.2)
+            state = .idle
             Paster.paste(text, into: targetApp)
         case "cancelled":
             state = .idle
@@ -172,8 +209,8 @@ final class Controller: ObservableObject {
 
     var menuIcon: String {
         switch state {
-        case .idle: return connected ? "mic" : "mic.slash"
-        case .starting, .recording: return "mic.fill"
+        case .idle: return connected ? "waveform" : "mic.slash"
+        case .starting, .recording: return "record.circle.fill"
         case .transcribing: return "ellipsis.circle"
         case .failed: return "exclamationmark.triangle"
         }

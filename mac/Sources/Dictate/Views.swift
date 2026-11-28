@@ -1,186 +1,292 @@
 import SwiftUI
 import Charts
 
+// MARK: - Menu bar panel
+
 struct PanelView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ctl: Controller
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            StatusRow()
-            if !ctl.axTrusted {
-                Button("Grant Accessibility access (needed for hotkey and paste)") { ctl.requestAccessibility() }
-                    .buttonStyle(.borderedProminent).tint(.orange)
+        VStack(spacing: 0) {
+            header
+            Divider().opacity(0.5)
+            VStack(spacing: 10) {
+                if !ctl.axTrusted { PermissionBanner() }
+                HeroCard()
+                MetricsCard()
+                WeekCard()
+                RecentList()
             }
-            StatsGrid()
-            WeekChart()
-            TopApps()
-            Recent()
-            Divider()
-            HStack {
-                Button("History") {
-                    openWindow(id: "history")
-                    NSApp.activate(ignoringOtherApps: true)
-                }
-                Spacer()
-                Text("Tap Right ⌥ to toggle, hold to talk, Esc to cancel")
-                    .font(.caption2).foregroundStyle(.secondary)
-                Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
-            }
+            .padding(12)
+            Divider().opacity(0.5)
+            footer
         }
-        .padding(16)
-        .frame(width: 380)
+        .frame(width: 360)
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            AppGlyph(size: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Dictate").font(.system(size: 14, weight: .semibold))
+                HStack(spacing: 5) {
+                    Circle().fill(ctl.connected ? Color.green : Color.secondary).frame(width: 6, height: 6)
+                    Text(ctl.connected ? "Connected to ChatGPT" : "Chrome extension offline")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            IconButton(symbol: "clock.arrow.circlepath", help: "History") { openHistory() }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+    }
+
+    private var footer: some View {
+        HStack {
+            Button { openHistory() } label: {
+                Label("Open history", systemImage: "arrow.up.right.square")
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary).font(.callout)
+            Spacer()
+            Button("Quit") { NSApp.terminate(nil) }
+                .buttonStyle(.plain).foregroundStyle(.secondary).font(.callout)
+                .keyboardShortcut("q")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    private func openHistory() {
+        openWindow(id: "history")
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 
-struct StatusRow: View {
+struct PermissionBanner: View {
     @EnvironmentObject var ctl: Controller
-
     var body: some View {
         HStack(spacing: 10) {
-            Circle().fill(color).frame(width: 10, height: 10)
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                Text(label(now: ctx.date)).font(.headline)
+            Image(systemName: "hand.raised.fill").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Accessibility access needed").font(.callout.weight(.semibold))
+                Text("Required for the hotkey and pasting.").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(isActive ? "Stop" : "Dictate") { ctl.toggle() }
-                .disabled(ctl.state == .transcribing)
+            Button("Grant") { ctl.requestAccessibility() }.controlSize(.small)
         }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.12)))
+    }
+}
+
+struct HeroCard: View {
+    @EnvironmentObject var ctl: Controller
+    @EnvironmentObject var meter: AudioMeter
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) { detail }
+            Spacer(minLength: 8)
+            RecordButton()
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 76)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isRecording ? AnyShapeStyle(Color.red.opacity(0.12)) : AnyShapeStyle(Brand.gradient.opacity(0.14)))
+        )
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.primary.opacity(0.08)))
+        .animation(.easeInOut(duration: 0.2), value: ctl.state)
     }
 
-    private var isActive: Bool {
+    private var isRecording: Bool {
         if case .recording = ctl.state { return true }
         return ctl.state == .starting
     }
 
-    private var color: Color {
+    @ViewBuilder private var detail: some View {
         switch ctl.state {
-        case .idle: return ctl.connected ? .green : .gray
-        case .starting, .recording: return .red
-        case .transcribing: return .blue
-        case .failed: return .orange
+        case .idle where !ctl.connected:
+            Text("Waiting for Chrome").font(.system(size: 15, weight: .semibold))
+            Text("Open chatgpt.com in Chrome with the extension on.").font(.caption).foregroundStyle(.secondary)
+        case .idle:
+            Text("Ready to dictate").font(.system(size: 15, weight: .semibold))
+            HStack(spacing: 4) {
+                Text("Tap").foregroundStyle(.secondary)
+                Keycap(text: "Right ⌥")
+                Text("or hold to talk").foregroundStyle(.secondary)
+            }
+            .font(.caption)
+        case .starting, .recording:
+            HStack(spacing: 8) {
+                PulsingDot()
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    Text(recordingLabel(ctx.date)).font(.system(size: 15, weight: .semibold).monospacedDigit())
+                }
+            }
+            LiveBars(levels: meter.levels, height: 18, color: .red)
+        case .transcribing:
+            Text("Transcribing").font(.system(size: 15, weight: .semibold))
+            ThinkingBars()
+        case .failed(let msg):
+            Text("Something went wrong").font(.system(size: 15, weight: .semibold))
+            Text(msg).font(.caption).foregroundStyle(.orange).lineLimit(2)
         }
     }
 
-    private func label(now: Date) -> String {
-        switch ctl.state {
-        case .idle: return ctl.connected ? "Ready" : "Waiting for Chrome extension"
-        case .starting: return "Starting…"
-        case .recording(let since):
-            let s = Int(now.timeIntervalSince(since))
-            return String(format: "Recording %d:%02d", s / 60, s % 60)
-        case .transcribing: return "Transcribing…"
-        case .failed(let msg): return msg
-        }
+    private func recordingLabel(_ now: Date) -> String {
+        if case .recording(let since) = ctl.state { return "Listening  " + Format.clock(now.timeIntervalSince(since)) }
+        return "Starting"
     }
 }
 
-struct StatsGrid: View {
+struct RecordButton: View {
+    @EnvironmentObject var ctl: Controller
+    @State private var hover = false
+
+    var body: some View {
+        Button { ctl.toggle() } label: {
+            ZStack {
+                Circle().fill(active ? AnyShapeStyle(Color.red) : AnyShapeStyle(Brand.gradient))
+                    .shadow(color: (active ? Color.red : Brand.violet).opacity(0.4), radius: hover ? 8 : 4, y: 2)
+                Image(systemName: active ? "stop.fill" : "mic.fill")
+                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+            }
+            .frame(width: 46, height: 46)
+            .scaleEffect(hover ? 1.05 : 1)
+        }
+        .buttonStyle(.plain)
+        .disabled(ctl.state == .transcribing || !ctl.connected)
+        .opacity(ctl.connected ? 1 : 0.4)
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.15), value: hover)
+    }
+
+    private var active: Bool {
+        if case .recording = ctl.state { return true }
+        return ctl.state == .starting
+    }
+}
+
+struct MetricsCard: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
-        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-            GridRow {
-                Tile(value: "\(store.todayWords)", label: "Words today")
-                Tile(value: "\(store.totalWords)", label: "Words total")
-            }
-            GridRow {
-                Tile(value: "\(store.entries.count)", label: "Dictations")
-                Tile(value: "\(store.minutesSaved) min", label: "Saved vs typing at 40 wpm")
+        Card {
+            HStack(spacing: 0) {
+                metric(Format.number(store.todayWords), "Words today")
+                Divider().frame(height: 30)
+                metric(Format.number(store.totalWords), "All time")
+                Divider().frame(height: 30)
+                metric(Format.minutes(store.minutesSaved), "Time saved")
             }
         }
     }
+
+    private func metric(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
 }
 
-struct Tile: View {
-    let value: String
-    let label: String
+struct WeekCard: View {
+    @EnvironmentObject var store: Store
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.title2.weight(.semibold)).monospacedDigit()
-            Text(label).font(.caption).foregroundStyle(.secondary)
+        let days = store.last7Days
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("This week").font(.caption.weight(.semibold))
+                    Spacer()
+                    Text("\(Format.number(days.reduce(0) { $0 + $1.words })) words")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Chart(days) { d in
+                    BarMark(x: .value("Day", d.date, unit: .day), y: .value("Words", max(d.words, 0)))
+                        .cornerRadius(3)
+                        .foregroundStyle(Calendar.current.isDateInToday(d.date)
+                                         ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color.primary.opacity(0.18)))
+                }
+                .chartYAxis(.hidden)
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .day)) { _ in
+                        AxisValueLabel(format: .dateTime.weekday(.narrow)).font(.caption2)
+                    }
+                }
+                .frame(height: 64)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
-struct WeekChart: View {
+struct RecentList: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Words, last 7 days").font(.caption).foregroundStyle(.secondary)
-            Chart(store.last7Days) { d in
-                BarMark(x: .value("Day", d.date, unit: .day), y: .value("Words", d.words))
-                    .foregroundStyle(.tint)
+            HStack {
+                Text("Recent").font(.caption.weight(.semibold))
+                Spacer()
+                Text("Click to copy").font(.caption2).foregroundStyle(.tertiary)
             }
-            .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
-            .frame(height: 80)
-        }
-    }
-}
-
-struct TopApps: View {
-    @EnvironmentObject var store: Store
-
-    var body: some View {
-        if !store.topApps.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Top apps").font(.caption).foregroundStyle(.secondary)
-                ForEach(store.topApps, id: \.app) { a in
-                    HStack {
-                        Text(a.app)
-                        Spacer()
-                        Text("\(a.count)").monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    .font(.callout)
-                }
+            .padding(.horizontal, 4)
+            if store.entries.isEmpty {
+                Text("Your dictations will show up here.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+            } else {
+                ForEach(store.entries.prefix(3)) { RecentRow(entry: $0) }
             }
         }
     }
 }
 
-struct Recent: View {
-    @EnvironmentObject var store: Store
-
-    var body: some View {
-        if !store.entries.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Recent (click to copy)").font(.caption).foregroundStyle(.secondary)
-                ForEach(store.entries.prefix(4)) { EntryRow(entry: $0, lines: 2) }
-            }
-        }
-    }
-}
-
-struct EntryRow: View {
+struct RecentRow: View {
     let entry: Entry
-    let lines: Int
+    @State private var hover = false
     @State private var copied = false
 
     var body: some View {
-        Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(entry.text, forType: .string)
-            copied = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { copied = false }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.text).lineLimit(lines).multilineTextAlignment(.leading)
-                Text(copied ? "Copied" : "\(entry.app) · \(entry.words) words · \(entry.date.formatted(.relative(presentation: .named)))")
-                    .font(.caption2).foregroundStyle(.secondary)
+        Button { Clipboard.copy(entry.text); flashCopied() } label: {
+            HStack(spacing: 8) {
+                Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 18, height: 18)
+                Text(entry.text).lineLimit(1).font(.callout)
+                Spacer(minLength: 6)
+                if copied {
+                    Label("Copied", systemImage: "checkmark").labelStyle(.titleAndIcon)
+                        .font(.caption2).foregroundStyle(.green)
+                } else {
+                    Text(entry.date, format: .relative(presentation: .named))
+                        .font(.caption2).foregroundStyle(.tertiary)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 7).fill(.primary.opacity(hover ? 0.07 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+
+    private func flashCopied() {
+        copied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false }
     }
 }
+
+enum Clipboard {
+    static func copy(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
+    }
+}
+
+// MARK: - History window
 
 struct HistoryView: View {
     @EnvironmentObject var store: Store
@@ -192,16 +298,131 @@ struct HistoryView: View {
         }
     }
 
+    private var sections: [(title: String, entries: [Entry])] {
+        let cal = Calendar.current
+        let groups = Dictionary(grouping: filtered) { cal.startOfDay(for: $0.date) }
+        return groups.keys.sorted(by: >).map { day in
+            let title = cal.isDateInToday(day) ? "Today"
+                : cal.isDateInYesterday(day) ? "Yesterday"
+                : day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+            return (title, groups[day]!)
+        }
+    }
+
     var body: some View {
-        List(filtered) { e in
-            EntryRow(entry: e, lines: 6)
-                .contextMenu { Button("Delete", role: .destructive) { store.delete(e) } }
+        VStack(spacing: 0) {
+            SummaryStrip()
+            Divider()
+            if filtered.isEmpty {
+                emptyState
+            } else {
+                List {
+                    ForEach(sections, id: \.title) { section in
+                        Section {
+                            ForEach(section.entries) { HistoryRow(entry: $0) }
+                        } header: {
+                            Text(section.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .listStyle(.inset)
+                .scrollContentBackground(.hidden)
+            }
         }
-        .searchable(text: $query)
-        .overlay { if store.entries.isEmpty { Text("No dictations yet").foregroundStyle(.secondary) } }
+        .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
         .toolbar {
-            Button("Show file") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
+            ToolbarItem {
+                Button { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) } label: {
+                    Label("Show in Finder", systemImage: "folder")
+                }
+                .help("Show history.json in Finder")
+            }
         }
-        .frame(minWidth: 480, minHeight: 400)
+        .navigationTitle("History")
+        .frame(minWidth: 640, minHeight: 520)
+        .onAppear { NSApp.setActivationPolicy(.regular) }
+        .onDisappear { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 10) {
+            AppGlyph(size: 48).opacity(0.85)
+            Text(query.isEmpty ? "No dictations yet" : "No matches").font(.title3.weight(.semibold))
+            Text(query.isEmpty ? "Tap Right Option anywhere to start." : "Try a different search.")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct SummaryStrip: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        HStack(spacing: 12) {
+            stat("Dictations", Format.number(store.entries.count), "text.bubble")
+            stat("Words", Format.number(store.totalWords), "character.cursor.ibeam")
+            stat("Pace", "\(store.wpm) wpm", "speedometer")
+            stat("Time saved", Format.minutes(store.minutesSaved), "hourglass")
+        }
+        .padding(16)
+    }
+
+    private func stat(_ label: String, _ value: String, _ symbol: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Brand.gradient))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value).font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(label).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.primary.opacity(0.045)))
+    }
+}
+
+struct HistoryRow: View {
+    @EnvironmentObject var store: Store
+    let entry: Entry
+    @State private var hover = false
+    @State private var copied = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(entry.text).font(.system(size: 13)).lineSpacing(2).textSelection(.enabled)
+                HStack(spacing: 6) {
+                    Text(entry.app)
+                    Text("·")
+                    Text(entry.date, format: .dateTime.hour().minute())
+                    Text("·")
+                    Text("\(entry.words) words")
+                    if entry.seconds > 0 {
+                        Text("·")
+                        Text(Format.clock(entry.seconds))
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            HStack(spacing: 2) {
+                IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy") {
+                    Clipboard.copy(entry.text)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false }
+                }
+                IconButton(symbol: "trash", help: "Delete") { withAnimation { store.delete(entry) } }
+            }
+            .opacity(hover || copied ? 1 : 0)
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
     }
 }
