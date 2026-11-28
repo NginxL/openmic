@@ -20,7 +20,7 @@ enum Prefs {
     static func register() {
         d.register(defaults: [
             Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true,
-            Key.autoPaste: true, Key.restoreClipboard: false, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
+            Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
         ])
     }
     static var sounds: Bool { d.bool(forKey: Key.sounds) }
@@ -98,7 +98,7 @@ struct GeneralPane: View {
     @AppStorage(Key.sounds) private var sounds = true
     @AppStorage(Key.showPill) private var showPill = true
     @AppStorage(Key.autoPaste) private var autoPaste = true
-    @AppStorage(Key.restoreClipboard) private var restoreClipboard = false
+    @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
     @AppStorage(Key.maxMinutes) private var maxMinutes = 4
     @AppStorage(Key.escDuringTranscribing) private var escDuringTranscribing = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
