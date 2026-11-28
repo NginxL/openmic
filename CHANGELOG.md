@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Health check: the panel warns when the ChatGPT tab is missing, asleep, logged out or has no dictation button, with a fix button. Reload the extension and the ChatGPT tab after updating.
 - README screenshots, generated from real views by a snapshot mode and `scripts/screenshots.sh`.
 
 ### Fixed

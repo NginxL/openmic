@@ -35,6 +35,7 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 - **Pastes for you.** The transcript goes into the app you were using when you started.
 - **Floating status pill.** A live mic waveform while recording, a wave while ChatGPT transcribes, then "Pasted".
 - **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps.
+- **Health check.** The menu bar panel warns when the ChatGPT tab is missing, asleep or logged out, with a one-click fix.
 - **Settings.** Appearance, launch at login, hotkey, auto-stop length, sounds, paste or copy only, clipboard restore and history retention.
 - **Rate limits.** One tab, randomized click timing, at least 3 seconds between dictations and at most 60 per hour.
 
