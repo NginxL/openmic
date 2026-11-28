@@ -59,6 +59,7 @@ async function getTab() {
   const [any] = pinned ? [pinned] : await chrome.tabs.query({ url: CHATGPT });
   let tab = any;
   if (!tab) {
+    send({ event: 'opening' });
     tab = await chrome.tabs.create({ url: 'https://chatgpt.com/', pinned: true, active: false });
     await new Promise((resolve) => {
       const l = (id, info) => { if (id === tab.id && info.status === 'complete') { chrome.tabs.onUpdated.removeListener(l); resolve(); } };

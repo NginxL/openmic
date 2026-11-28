@@ -16,6 +16,14 @@ enum Format {
     static func minutes(_ m: Int) -> String {
         m < 60 ? "\(m)m" : "\(m / 60)h \(m % 60)m"
     }
+    /// Short relative time: now, 9m, 2h, 3d.
+    static func ago(_ d: Date) -> String {
+        let s = Int(Date().timeIntervalSince(d))
+        if s < 60 { return "now" }
+        if s < 3600 { return "\(s / 60)m" }
+        if s < 86400 { return "\(s / 3600)h" }
+        return "\(s / 86400)d"
+    }
     static func number(_ n: Int) -> String {
         n >= 10_000 ? String(format: "%.1fk", Double(n) / 1000) : n.formatted()
     }

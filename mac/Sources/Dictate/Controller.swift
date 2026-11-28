@@ -18,6 +18,8 @@ final class Controller: ObservableObject {
     @Published var connected = false
     @Published var axTrusted = AXIsProcessTrusted()
     @Published private(set) var pillPhase: PillPhase?
+    /// The extension is loading a fresh ChatGPT tab before it can record.
+    @Published private(set) var openingTab = false { didSet { syncPill() } }
 
     let meter = AudioMeter()
     private let store: Store
@@ -71,7 +73,7 @@ final class Controller: ObservableObject {
 
     private func syncPill() {
         switch state {
-        case .starting: pillPhase = .listening(since: Date())
+        case .starting: pillPhase = .connecting(openingTab ? "Opening ChatGPT" : "Connecting")
         case .recording(let since): pillPhase = .listening(since: since)
         case .transcribing: pillPhase = .transcribing
         case .idle, .failed: pillPhase = flash
@@ -132,8 +134,8 @@ final class Controller: ObservableObject {
         pendingStop = false
         flash = nil
         overlay?.reposition()
+        openingTab = false
         state = .starting
-        meter.start()
         bridge.send(["cmd": "start"])
     }
 
@@ -176,7 +178,11 @@ final class Controller: ObservableObject {
             connected = true
         case "hotkey":
             toggle()
+        case "opening":
+            openingTab = true
         case "recording":
+            openingTab = false
+            meter.start()
             startedAt = Date()
             state = .recording(since: startedAt!)
             NSSound(named: "Tink")?.play()

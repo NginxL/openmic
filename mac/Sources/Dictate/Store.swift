@@ -48,6 +48,7 @@ final class Store: ObservableObject {
     var todayWords: Int {
         entries.filter { Calendar.current.isDateInToday($0.date) }.reduce(0) { $0 + $1.words }
     }
+    var todayCount: Int { entries.filter { Calendar.current.isDateInToday($0.date) }.count }
     /// Speaking pace in words per minute.
     var wpm: Int { totalSeconds > 0 ? Int(Double(totalWords) / (totalSeconds / 60)) : 0 }
     /// Minutes saved compared with typing at 40 words per minute.

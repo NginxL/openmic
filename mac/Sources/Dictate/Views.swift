@@ -102,7 +102,7 @@ struct HeroCard: View {
 
     private var isRecording: Bool {
         if case .recording = ctl.state { return true }
-        return ctl.state == .starting
+        return false
     }
 
     @ViewBuilder private var detail: some View {
@@ -118,7 +118,13 @@ struct HeroCard: View {
                 Text("or hold to talk").foregroundStyle(.secondary)
             }
             .font(.caption)
-        case .starting, .recording:
+        case .starting:
+            Text(ctl.openingTab ? "Opening ChatGPT" : "Connecting").font(.system(size: 15, weight: .semibold))
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text(ctl.openingTab ? "Loading a fresh tab, a few seconds" : "Starting the mic").font(.caption).foregroundStyle(.secondary)
+            }
+        case .recording:
             HStack(spacing: 8) {
                 PulsingDot()
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -177,7 +183,7 @@ struct MetricsCard: View {
             HStack(spacing: 0) {
                 metric(Format.number(store.todayWords), "Words today")
                 Divider().frame(height: 30)
-                metric(Format.number(store.totalWords), "All time")
+                metric("\(store.todayCount)", "Dictations today")
                 Divider().frame(height: 30)
                 metric(Format.minutes(store.minutesSaved), "Time saved")
             }
@@ -261,8 +267,8 @@ struct RecentRow: View {
                     Label("Copied", systemImage: "checkmark").labelStyle(.titleAndIcon)
                         .font(.caption2).foregroundStyle(.green)
                 } else {
-                    Text(entry.date, format: .relative(presentation: .named))
-                        .font(.caption2).foregroundStyle(.tertiary)
+                    Text(Format.ago(entry.date))
+                        .font(.caption2).monospacedDigit().foregroundStyle(.tertiary)
                 }
             }
             .padding(.horizontal, 6).padding(.vertical, 6)
@@ -323,6 +329,7 @@ struct HistoryView: View {
                         } header: {
                             Text(section.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                         }
+                        .listSectionSeparator(.hidden)
                     }
                 }
                 .listStyle(.inset)
@@ -391,12 +398,18 @@ struct HistoryRow: View {
     let entry: Entry
     @State private var hover = false
     @State private var copied = false
+    @State private var expanded = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 5) {
                 Text(entry.text).font(.system(size: 13)).lineSpacing(2).textSelection(.enabled)
+                    .lineLimit(expanded ? nil : 4)
+                if entry.text.count > 320 {
+                    Button(expanded ? "Show less" : "Show more") { withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() } }
+                        .buttonStyle(.plain).font(.caption.weight(.medium)).foregroundStyle(Brand.violet)
+                }
                 HStack(spacing: 6) {
                     Text(entry.app)
                     Text("·")

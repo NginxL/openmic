@@ -47,9 +47,10 @@ struct PillHost: View {
 }
 
 enum PillPhase: Equatable {
-    case listening(since: Date), transcribing, pasted, error(String)
+    case connecting(String), listening(since: Date), transcribing, pasted, error(String)
     var key: String {
         switch self {
+        case .connecting: return "connecting"
         case .listening: return "listening"
         case .transcribing: return "transcribing"
         case .pasted: return "pasted"
@@ -76,6 +77,9 @@ struct Pill: View {
 
     @ViewBuilder private var content: some View {
         switch phase {
+        case .connecting(let label):
+            ProgressView().controlSize(.small).tint(.white)
+            Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
         case .listening(let since):
             PulsingDot()
             LiveBars(levels: meter.levels)
