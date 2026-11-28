@@ -4,8 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
 ### Changed
 - The History window is now the Dictate dashboard: larger stat tiles, this week's chart, top apps, and transcripts as cards with bigger text. Rows show labeled Paste, Copy and Delete buttons on hover, and Show more expands at once. The window opens at 1000 pt in a compact layout. From 1280 pt wide, a Mail-style sidebar lists every app as a filter beside one column of transcripts. App chips filter transcripts by app. A sun and moon button switches between light and dark.
+- "Restore clipboard after pasting" is on by default for new installs.
 
 ### Added
 - Extension popup with the health check and a Start dictation button. Clicking the toolbar icon no longer starts recording at once.
@@ -51,5 +54,6 @@ First public pre-release.
 - Rate limits: click jitter, minimum gap, hourly cap, single tab.
 - `install.sh` for one-command setup with a stable local signing identity.
 
+[0.4.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.4.0
 [0.3.1]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.1
 [0.3.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.0
