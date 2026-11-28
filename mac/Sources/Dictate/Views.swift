@@ -333,6 +333,9 @@ struct HistoryView: View {
     /// Show only transcripts dictated into this app. nil shows all.
     @State private var app: String?
 
+    /// From this width the sidebar layout replaces the compact one.
+    static let wide: CGFloat = 1280
+
     private var filtered: [Entry] {
         store.entries.filter { e in
             (app == nil || e.app == app)
@@ -355,13 +358,23 @@ struct HistoryView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        // The window has a fixed width (HistoryWindow.width), so one column always fits.
-        transcripts(columns: 1)
+        // Compact layout by default. Wide windows get a Mail-style sidebar that filters by app.
+        GeometryReader { geo in
+            if geo.size.width >= Self.wide {
+                HStack(spacing: 0) {
+                    AppSidebar(selection: $app).frame(width: 250)
+                    Divider()
+                    transcripts(wide: true)
+                }
+            } else {
+                transcripts(wide: false)
+            }
+        }
         .background(.background)
         .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
         .toolbar { toolbar }
         .navigationTitle("Dictate")
-        .frame(width: HistoryWindow.width).frame(minHeight: 560)
+        .frame(minWidth: 760, minHeight: 560)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -390,30 +403,44 @@ struct HistoryView: View {
         .separate()
     }
 
-    /// Stats on top, the app filter, then transcripts grouped by day.
-    private func transcripts(columns: Int) -> some View {
+    /// Stats on top, then transcripts grouped by day in one column.
+    /// Compact: 4 tiles, then the week chart beside top apps, then app chips.
+    /// Wide: 2 by 2 tiles beside the week chart. The sidebar replaces the chips.
+    private func transcripts(wide: Bool) -> some View {
         // ScrollView with a lazy stack, not List: expanding a long row re-lays out only that row.
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 if query.isEmpty && app == nil {
-                    VStack(spacing: 14) {
-                        StatTiles(columns: 4)
-                        HStack(alignment: .top, spacing: 14) {
-                            WeekTile().frame(maxWidth: .infinity)
-                            AppsTile(selection: $app, limit: 5).frame(width: 280)
+                    Group {
+                        if wide {
+                            HStack(alignment: .top, spacing: 14) {
+                                StatTiles(columns: 2).frame(width: 440)
+                                WeekTile().frame(maxWidth: .infinity)
+                            }
+                        } else {
+                            VStack(spacing: 14) {
+                                StatTiles(columns: 4)
+                                HStack(alignment: .top, spacing: 14) {
+                                    WeekTile().frame(maxWidth: .infinity)
+                                    AppsTile(selection: $app, limit: 5).frame(width: 280)
+                                }
+                            }
                         }
-                        .fixedSize(horizontal: false, vertical: true)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 24)
                 }
-                AppFilterBar(selection: $app).padding(.bottom, 12)
+                if !wide {
+                    AppFilterBar(selection: $app).padding(.bottom, 12)
+                } else if let app {
+                    Text(app).font(.system(size: 26, weight: .bold)).padding(.bottom, 8)
+                }
                 if filtered.isEmpty {
                     emptyState
                 } else {
                     ForEach(sections, id: \.title) { section in
                         Section {
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns),
-                                      alignment: .leading, spacing: 12) {
+                            VStack(spacing: 10) {
                                 ForEach(section.entries) { HistoryRow(entry: $0) }
                             }
                             .padding(.bottom, 24)
@@ -429,7 +456,7 @@ struct HistoryView: View {
                     }
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, wide ? 32 : 24)
             .padding(.vertical, 20)
         }
     }
@@ -577,6 +604,53 @@ struct AppsTile: View {
     }
 }
 
+/// Wide-layout sidebar, like Mail's mailboxes: all transcripts, then each app. Selecting one filters.
+struct AppSidebar: View {
+    @EnvironmentObject var store: Store
+    @Binding var selection: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                header("Transcripts")
+                row("All transcripts", count: store.entries.count, on: selection == nil) {
+                    Image(systemName: "tray.full.fill").font(.system(size: 13)).foregroundStyle(Brand.violet)
+                } action: { selection = nil }
+                header("Apps").padding(.top, 16)
+                ForEach(appCounts(store), id: \.app) { a in
+                    row(a.app, count: a.count, on: selection == a.app) {
+                        Image(nsImage: AppIcons.icon(for: store.entries.first { $0.app == a.app }?.bundleID))
+                            .resizable().frame(width: 18, height: 18)
+                    } action: { selection = selection == a.app ? nil : a.app }
+                }
+            }
+            .padding(12)
+        }
+        .background(Color.primary.opacity(0.025))
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 10).padding(.bottom, 4)
+    }
+
+    private func row<Icon: View>(_ title: String, count: Int, on: Bool, @ViewBuilder icon: () -> Icon,
+                                 action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                icon().frame(width: 20)
+                Text(title).font(.system(size: 13, weight: on ? .semibold : .regular)).lineLimit(1)
+                Spacer()
+                Text("\(count)").font(.system(size: 12)).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? Brand.violet.opacity(0.22) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Horizontal app chips above the transcripts. With `only`, shows just the active filter.
 struct AppFilterBar: View {
     @EnvironmentObject var store: Store
@@ -686,7 +760,6 @@ struct HistoryRow: View {
             }
         }
         .padding(16)
-        .frame(maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.primary.opacity(hover ? 0.07 : 0.04)))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
