@@ -82,8 +82,13 @@ final class Controller: ObservableObject {
         Paster.trackFrontmostApp()
         hotkey.start()
         // Read-only check of the ChatGPT tab, so a recording this app lost track of is found again.
+        // Runs only during a dictation and for a minute after; otherwise nothing is polled.
         Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.checkHealth() }
+            Task { @MainActor in
+                guard let self else { return }
+                if case .idle = self.state, Date().timeIntervalSince(self.stateChangedAt) > 60 { return }
+                self.checkHealth()
+            }
         }
 
         if !axTrusted { requestAccessibility() }
@@ -273,8 +278,9 @@ final class Controller: ObservableObject {
         case "hotkey":
             toggle()
         case "health":
-            health = Health(tab: m["tab"] as? Bool ?? false, ready: m["ready"] as? Bool ?? false,
-                            loggedIn: m["loggedIn"] as? Bool ?? false, mic: m["mic"] as? Bool ?? false)
+            let h = Health(tab: m["tab"] as? Bool ?? false, ready: m["ready"] as? Bool ?? false,
+                           loggedIn: m["loggedIn"] as? Bool ?? false, mic: m["mic"] as? Bool ?? false)
+            if h != health { health = h }  // redraw the panel only on change
             reconcile(tabRecording: m["recording"] as? Bool, ready: m["ready"] as? Bool ?? false)
         case "opening":
             openingTab = true
@@ -291,9 +297,9 @@ final class Controller: ObservableObject {
         case "transcribing":
             meter.stop()
             state = .transcribing
-            // Never stay stuck: the extension gives up after 45 s, so 60 s means it was lost.
+            // Safety net only: the extension waits for ChatGPT and gives up after 5 minutes.
             let waiting = sid
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 330) { [weak self] in
                 guard let self, self.state == .transcribing, self.sid == waiting else { return }
                 self.sid = ""
                 self.fail("No transcript from ChatGPT")

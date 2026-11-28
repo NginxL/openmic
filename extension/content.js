@@ -16,7 +16,28 @@ if (!window.__dictateV2) {
   const isRecording = () => !!find(SEL.stopLabel);
 
   let before = '';
-  let startedAt = 0;
+
+  // Resolves true as soon as cond() holds, checked on every page change. False after capMs.
+  function until(cond, capMs) {
+    return new Promise((resolve) => {
+      const done = (ok) => { obs.disconnect(); clearTimeout(timer); resolve(ok); };
+      const obs = new MutationObserver(() => { if (cond()) done(true); });
+      const timer = setTimeout(() => done(false), capMs);
+      obs.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+      if (cond()) done(true);
+    });
+  }
+
+  // Resolves once the composer has not changed for ms.
+  function quiet(ms) {
+    return new Promise((resolve) => {
+      const target = composer()?.closest('form') || document.body;
+      let timer = setTimeout(finish, ms);
+      const obs = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(finish, ms); });
+      function finish() { obs.disconnect(); resolve(); }
+      obs.observe(target, { subtree: true, childList: true, characterData: true });
+    });
+  }
 
   async function start() {
     if (isRecording()) return { state: 'recording' };
@@ -25,7 +46,6 @@ if (!window.__dictateV2) {
     before = text();
     await jitter();
     btn.click();
-    startedAt = Date.now();
     for (let i = 0; i < 20; i++) {
       await sleep(150);
       if (isRecording()) return { state: 'recording' };
@@ -38,19 +58,13 @@ if (!window.__dictateV2) {
     if (!btn) return { error: 'Stop button not found', labels: labels() };
     await jitter();
     btn.click();
-    // Wait up to 45 s for the transcript to land and stop changing. If nothing was said, ChatGPT
-    // leaves the composer empty: give up after a quiet period that grows with the recording length.
-    const spoken = (Date.now() - startedAt) / 1000;
-    const quietMs = Math.min(45, 6 + spoken * 0.15) * 1000;
-    const clicked = Date.now();
-    let last = '', stable = 0;
-    for (let i = 0; i < 180; i++) {
-      await sleep(250);
-      const t = text();
-      if (t && t !== before && t === last) { if (++stable >= 3) break; } else stable = 0;
-      last = t;
-      if (t === before && !isRecording() && Date.now() - clicked > quietMs) break;
+    // Follow ChatGPT's own state instead of guessing: it is done when its mic button is back.
+    // No time limit for slow servers, only a 5-minute safety cap.
+    if (!(await until(() => text() !== before || (!isRecording() && find(SEL.startLabel)), 300e3))) {
+      return { error: 'ChatGPT did not finish transcribing' };
     }
+    // Let the text settle. If the mic is back with no text, give it a moment before calling it empty.
+    await quiet(text() === before ? 1500 : 400);
     const full = text();
     const transcript = full.startsWith(before) ? full.slice(before.length).trim() : full;
     clearComposer();
