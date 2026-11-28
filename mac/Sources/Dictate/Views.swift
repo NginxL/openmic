@@ -325,14 +325,20 @@ enum Clipboard {
 
 // MARK: - History window
 
-/// Main window: stats, this week, top apps and the full transcript history.
+/// Main window: stats, this week, apps and the full transcript history.
+/// Wide windows get a stats sidebar beside the transcripts; narrow ones stack them.
 struct HistoryView: View {
     @EnvironmentObject var store: Store
     @State private var query = ""
+    /// Show only transcripts dictated into this app. nil shows all.
+    @State private var app: String?
+
+    static let wide: CGFloat = 1100
 
     private var filtered: [Entry] {
-        query.isEmpty ? store.entries : store.entries.filter {
-            $0.text.localizedCaseInsensitiveContains(query) || $0.app.localizedCaseInsensitiveContains(query)
+        store.entries.filter { e in
+            (app == nil || e.app == app)
+                && (query.isEmpty || e.text.localizedCaseInsensitiveContains(query) || e.app.localizedCaseInsensitiveContains(query))
         }
     }
 
@@ -348,11 +354,64 @@ struct HistoryView: View {
     }
 
     var body: some View {
+        GeometryReader { geo in
+            if geo.size.width >= Self.wide {
+                HStack(spacing: 0) {
+                    ScrollView {
+                        VStack(spacing: 14) {
+                            StatTiles(columns: 2)
+                            WeekTile()
+                            AppsTile(selection: $app)
+                        }
+                        .padding(20)
+                    }
+                    .frame(width: 400)
+                    Divider()
+                    transcripts(showFilter: false)
+                }
+            } else {
+                transcripts(showFilter: true)
+            }
+        }
+        .background(.background)
+        .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
+        .toolbar {
+            ToolbarItem {
+                Button { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) } label: {
+                    Label("Show in Finder", systemImage: "folder")
+                }
+                .help("Show history.json in Finder")
+            }
+            ToolbarItem {
+                SettingsLink { Label("Settings", systemImage: "gearshape") }
+                    .help("Settings")
+                    .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
+            }
+        }
+        .navigationTitle("Dictate")
+        .frame(minWidth: 720, minHeight: 560)
+    }
+
+    /// The transcript column. In the narrow layout the stats and an app filter row sit on top.
+    private func transcripts(showFilter: Bool) -> some View {
         // ScrollView with a lazy stack, not List: expanding a long row re-lays out only that row.
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                if query.isEmpty {
-                    SummaryStrip().padding(.bottom, 28)
+                if showFilter {
+                    if query.isEmpty && app == nil {
+                        VStack(spacing: 14) {
+                            StatTiles(columns: 4)
+                            HStack(alignment: .top, spacing: 14) {
+                                WeekTile().frame(maxWidth: .infinity)
+                                AppsTile(selection: $app, limit: 5).frame(width: 280)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.bottom, 24)
+                    }
+                    AppFilterBar(selection: $app).padding(.bottom, 12)
+                } else if let app {
+                    AppFilterBar(selection: $app, only: app).padding(.bottom, 12)
                 }
                 if filtered.isEmpty {
                     emptyState
@@ -375,36 +434,16 @@ struct HistoryView: View {
                     }
                 }
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 20)
-            .padding(.bottom, 28)
-            .frame(maxWidth: 980)
-            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 20)
         }
-        .background(.background)
-        .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
-        .toolbar {
-            ToolbarItem {
-                Button { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) } label: {
-                    Label("Show in Finder", systemImage: "folder")
-                }
-                .help("Show history.json in Finder")
-            }
-            ToolbarItem {
-                SettingsLink { Label("Settings", systemImage: "gearshape") }
-                    .help("Settings")
-                    .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
-            }
-        }
-        .navigationTitle("Dictate")
-        .frame(minWidth: 720, minHeight: 560)
     }
 
     private var emptyState: some View {
         VStack(spacing: 10) {
             AppGlyph(size: 56).opacity(0.85)
-            Text(query.isEmpty ? "No dictations yet" : "No matches").font(.title2.weight(.semibold))
-            Text(query.isEmpty ? "Tap your dictation key anywhere to start." : "Try a different search.")
+            Text(store.entries.isEmpty ? "No dictations yet" : "No matches").font(.title2.weight(.semibold))
+            Text(store.entries.isEmpty ? "Tap your dictation key anywhere to start." : "Try a different search or app.")
                 .font(.system(size: 14)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -412,23 +451,17 @@ struct HistoryView: View {
     }
 }
 
-/// Stat tiles, this week's chart and top apps.
-struct SummaryStrip: View {
+/// Dictations, words, pace and time saved, in 2 or 4 columns.
+struct StatTiles: View {
     @EnvironmentObject var store: Store
+    let columns: Int
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 14) {
-                stat("Dictations", Format.number(store.entries.count), "text.bubble.fill")
-                stat("Words", Format.number(store.totalWords), "character.cursor.ibeam")
-                stat("Pace", "\(store.wpm)", "speedometer", unit: "wpm")
-                stat("Time saved", Format.minutes(store.minutesSaved), "hourglass")
-            }
-            HStack(alignment: .top, spacing: 14) {
-                week.frame(maxWidth: .infinity)
-                apps.frame(width: 260)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: columns), spacing: 14) {
+            stat("Dictations", Format.number(store.entries.count), "text.bubble.fill")
+            stat("Words", Format.number(store.totalWords), "character.cursor.ibeam")
+            stat("Pace", "\(store.wpm)", "speedometer", unit: "wpm")
+            stat("Time saved", Format.minutes(store.minutesSaved), "hourglass")
         }
     }
 
@@ -441,6 +474,7 @@ struct SummaryStrip: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(value).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.6)
                     if let unit { Text(unit).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary) }
                 }
                 Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
@@ -450,10 +484,14 @@ struct SummaryStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .tile()
     }
+}
 
-    private var week: some View {
+struct WeekTile: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
         let days = store.last7Days
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("This week").font(.system(size: 15, weight: .semibold))
                 Spacer()
@@ -472,41 +510,108 @@ struct SummaryStrip: View {
                     AxisValueLabel(format: .dateTime.weekday(.abbreviated)).font(.system(size: 11))
                 }
             }
-            .frame(minHeight: 110, maxHeight: .infinity)
+            .frame(minHeight: 120, maxHeight: .infinity)
         }
         .padding(18)
         .frame(maxHeight: .infinity, alignment: .top)
         .tile()
     }
+}
 
-    private var apps: some View {
-        let top = store.topApps
-        let total = max(1, top.reduce(0) { $0 + $1.count })
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Top apps").font(.system(size: 15, weight: .semibold))
-            if top.isEmpty {
+/// Every app with transcripts, most used first.
+@MainActor
+func appCounts(_ store: Store) -> [(app: String, count: Int)] {
+    Dictionary(grouping: store.entries, by: \.app)
+        .map { (app: $0.key, count: $0.value.count) }
+        .sorted { $0.count != $1.count ? $0.count > $1.count : $0.app < $1.app }
+}
+
+/// Apps with usage bars. Click an app to filter the transcripts; click again to clear.
+struct AppsTile: View {
+    @EnvironmentObject var store: Store
+    @Binding var selection: String?
+    /// Show at most this many apps. The narrow layout caps it; the chips below list every app.
+    var limit = Int.max
+
+    var body: some View {
+        let all = Array(appCounts(store).prefix(limit))
+        let total = max(1, store.entries.count)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Apps").font(.system(size: 15, weight: .semibold))
+                Spacer()
+                if selection != nil {
+                    Button("Show all") { selection = nil }
+                        .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.violet)
+                }
+            }
+            .padding(.bottom, 6)
+            if all.isEmpty {
                 Text("None yet").font(.system(size: 13)).foregroundStyle(.secondary)
             }
-            ForEach(top, id: \.app) { a in
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text(a.app).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        Spacer()
-                        Text("\(a.count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+            ForEach(all, id: \.app) { a in
+                let on = selection == a.app
+                Button { selection = on ? nil : a.app } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 8) {
+                            Image(nsImage: AppIcons.icon(for: store.entries.first { $0.app == a.app }?.bundleID))
+                                .resizable().frame(width: 18, height: 18)
+                            Text(a.app).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                            Spacer()
+                            Text("\(a.count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        GeometryReader { g in
+                            Capsule().fill(.primary.opacity(0.08))
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(Brand.gradient).frame(width: g.size.width * CGFloat(a.count) / CGFloat(total))
+                                }
+                        }
+                        .frame(height: 5)
                     }
-                    GeometryReader { g in
-                        Capsule().fill(.primary.opacity(0.08))
-                            .overlay(alignment: .leading) {
-                                Capsule().fill(Brand.gradient).frame(width: g.size.width * CGFloat(a.count) / CGFloat(total))
-                            }
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? Brand.violet.opacity(0.18) : .clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(on ? "Show all apps" : "Show only \(a.app)")
+            }
+        }
+        .padding(12)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .tile()
+    }
+}
+
+/// Horizontal app chips above the transcripts. With `only`, shows just the active filter.
+struct AppFilterBar: View {
+    @EnvironmentObject var store: Store
+    @Binding var selection: String?
+    var only: String?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if let only {
+                    chip("\(only)  ✕", on: true) { selection = nil }
+                } else {
+                    chip("All apps", on: selection == nil) { selection = nil }
+                    ForEach(appCounts(store), id: \.app) { a in
+                        chip("\(a.app)  \(a.count)", on: selection == a.app) { selection = selection == a.app ? nil : a.app }
                     }
-                    .frame(height: 5)
                 }
             }
         }
-        .padding(18)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .tile()
+    }
+
+    private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule().fill(on ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color.primary.opacity(0.07))))
+                .foregroundStyle(on ? .white : .primary)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
