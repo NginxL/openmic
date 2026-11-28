@@ -202,6 +202,8 @@ struct HistoryPane: View {
 
 struct AboutPane: View {
     @EnvironmentObject var ctl: Controller
+    @State private var pinnedID = UserDefaults.standard.string(forKey: Bridge.pinKey)?
+        .replacingOccurrences(of: "chrome-extension://", with: "") ?? "None"
 
     var body: some View {
         VStack(spacing: 14) {
@@ -215,6 +217,18 @@ struct AboutPane: View {
                 LabeledContent("Chrome extension") {
                     Label(ctl.connected ? "Connected" : "Offline", systemImage: ctl.connected ? "checkmark.circle.fill" : "xmark.circle")
                         .foregroundStyle(ctl.connected ? .green : .secondary)
+                }
+                LabeledContent("Trusted extension") {
+                    HStack {
+                        Text(pinnedID).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                        Button("Reset") {
+                            UserDefaults.standard.removeObject(forKey: Bridge.pinKey)
+                            pinnedID = "None"
+                        }
+                        .controlSize(.small)
+                        .help("Use after reinstalling the extension. The next extension to connect is trusted.")
+                    }
                 }
                 LabeledContent("Accessibility") {
                     if ctl.axTrusted {

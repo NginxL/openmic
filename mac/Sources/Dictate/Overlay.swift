@@ -47,7 +47,7 @@ struct PillHost: View {
 }
 
 enum PillPhase: Equatable {
-    /// Mic not live yet. Same pill as listening, greyed out, so it morphs in place.
+    /// `standby`: the mic is not live yet, so the pill shows text and no waveform.
     case standby(openingTab: Bool), listening(since: Date), transcribing, pasted, copied, error(String)
     var key: String {
         switch self {
@@ -55,9 +55,6 @@ enum PillPhase: Equatable {
         case .listening: return "listening"
         case .copied: return "copied"
         case .transcribing: return "transcribing"
-        case .copied:
-            Image(systemName: "doc.on.clipboard.fill").foregroundStyle(.green).font(.system(size: 14))
-            Text("Copied").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
         case .pasted: return "pasted"
         case .error: return "error"
         }

@@ -49,6 +49,8 @@ final class Store: ObservableObject {
         enc.dateEncodingStrategy = .iso8601
         enc.outputFormatting = .prettyPrinted
         try? enc.encode(entries).write(to: url, options: .atomic)
+        // Transcripts can be private: owner read and write only.
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
     // MARK: stats

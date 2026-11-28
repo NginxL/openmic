@@ -52,7 +52,7 @@ sequenceDiagram
     App->>You: paste into the active app, save to history
 ```
 
-The menu bar app owns the hotkey, the pill, pasting and history. The extension is the only part that knows ChatGPT's page. All selectors live in [`extension/selectors.js`](extension/selectors.js). The WebSocket only listens on loopback and only accepts `chrome-extension://` origins.
+The menu bar app owns the hotkey, the pill, pasting and history. The extension is the only part that knows ChatGPT's page. All selectors live in [`extension/selectors.js`](extension/selectors.js). The WebSocket binds to `127.0.0.1` only. The first extension that connects is pinned, and every other origin is rejected, including web pages and other extensions.
 
 ## Requirements
 
@@ -113,14 +113,14 @@ The menu bar waveform loses its warning badge once the extension connects.
 
 - Audio goes to ChatGPT, exactly as when you click the mic yourself.
 - Dictate reads the mic level only to draw the waveform. It never records or stores audio.
-- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` and never leave your Mac.
+- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` with owner-only permissions (600) and never leave your Mac.
 - No analytics and no network calls besides the local WebSocket.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. |
+| Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. After reinstalling the extension, its ID changes: click Reset next to Trusted extension in Settings › About. |
 | Hotkey does nothing | Grant Accessibility in System Settings › Privacy & Security › Accessibility. If an old Dictate entry exists, remove it and add `~/Applications/Dictate.app`. |
 | "Mic button not found" | ChatGPT changed its page. The extension's service worker console lists every button label. Update [`extension/selectors.js`](extension/selectors.js). |
 | Text is not pasted | Check Accessibility, and check that the cursor was in a text field when you started. The transcript is also on the clipboard and in History. |

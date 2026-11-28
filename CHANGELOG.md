@@ -2,6 +2,19 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-11-29
+
+### Security
+- Bridge binds to 127.0.0.1 instead of all interfaces.
+- Bridge pins the first extension origin and rejects other extensions. Reset it in Settings › About.
+- History file is written with owner-only permissions.
+
+### Fixed
+- Removed a duplicate switch case in the status pill.
+
+### Changed
+- Extension uses the app icon.
+
 ## [0.3.0] - 2026-11-29
 First public pre-release.
 
@@ -16,4 +29,5 @@ First public pre-release.
 - Rate limits: click jitter, minimum gap, hourly cap, single tab.
 - `install.sh` for one-command setup with a stable local signing identity.
 
+[0.3.1]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.1
 [0.3.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.0

@@ -1,8 +1,10 @@
 import Foundation
 import Network
 
-/// WebSocket server on 127.0.0.1 that the Chrome extension connects to.
-/// Only connections from a chrome-extension:// origin are accepted.
+/// WebSocket server bound to 127.0.0.1 that the Chrome extension connects to.
+/// The first chrome-extension:// origin that connects is pinned. Every other origin is rejected,
+/// so another extension cannot read transcripts or inject text to paste.
+/// Reset the pin in Settings › About after reinstalling the extension.
 final class Bridge {
     static let port: UInt16 = 47321
     var onMessage: (([String: Any]) -> Void)?
@@ -16,22 +18,34 @@ final class Bridge {
         ws.autoReplyPing = true
         ws.setClientRequestHandler(.main) { _, headers in
             let origin = headers.first { $0.name.lowercased() == "origin" }?.value ?? ""
-            let ok = origin.hasPrefix("chrome-extension://")
+            let ok = Bridge.trust(origin)
             if !ok { NSLog("[dictate] rejected origin \(origin)") }
             return NWProtocolWebSocket.Response(status: ok ? .accept : .reject, subprotocol: nil)
         }
         let params = NWParameters.tcp
         params.requiredInterfaceType = .loopback
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Bridge.port)!)
         params.allowLocalEndpointReuse = true
         params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
         do {
-            listener = try NWListener(using: params, on: NWEndpoint.Port(rawValue: Bridge.port)!)
+            listener = try NWListener(using: params)
         } catch {
             NSLog("[dictate] listener failed: \(error)")
             return
         }
         listener?.newConnectionHandler = { [weak self] c in self?.accept(c) }
         listener?.start(queue: .main)
+    }
+
+    static let pinKey = "trustedExtensionOrigin"
+
+    /// Trust on first use: pins the first extension origin, then accepts only that one.
+    static func trust(_ origin: String) -> Bool {
+        guard origin.hasPrefix("chrome-extension://") else { return false }
+        let d = UserDefaults.standard
+        if let pinned = d.string(forKey: pinKey) { return pinned == origin }
+        d.set(origin, forKey: pinKey)
+        return true
     }
 
     private func accept(_ c: NWConnection) {
