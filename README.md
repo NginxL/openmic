@@ -46,11 +46,15 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 
 | Building connection | Listening | Transcribing | Pasted |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/pill-standby.png" width="200" alt="Standby pill"> | <img src="docs/screenshots/pill-listening.png" width="200" alt="Listening pill"> | <img src="docs/screenshots/pill-transcribing.png" width="200" alt="Transcribing pill"> | <img src="docs/screenshots/pill-pasted.png" width="140" alt="Pasted pill"> |
+| <img src="docs/screenshots/pill-standby.png" height="64" alt="Standby pill"> | <img src="docs/screenshots/pill-listening.png" height="64" alt="Listening pill"> | <img src="docs/screenshots/pill-transcribing.png" height="64" alt="Transcribing pill"> | <img src="docs/screenshots/pill-pasted.png" height="64" alt="Pasted pill"> |
 
 **Dashboard.** Stats, this week's chart, top apps and searchable history, with paste, copy or delete on hover.
 
-<img src="docs/screenshots/history.png" width="720" alt="History window">
+<img src="docs/screenshots/history.png" width="760" alt="Dictate dashboard">
+
+**Wide window.** From 1280 pt wide, a sidebar filters transcripts by app.
+
+<img src="docs/screenshots/history-wide.png" width="900" alt="Dictate dashboard in a wide window">
 
 **Settings**
 
