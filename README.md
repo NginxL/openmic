@@ -151,6 +151,7 @@ The menu bar waveform loses its warning badge once the extension connects.
 ## Project layout
 
 ```
+AGENTS.md         guide for coding agents
 extension/        Chrome extension (Manifest V3)
   selectors.js    every ChatGPT selector, edit this when the UI changes
   content.js      clicks dictation buttons, reads the transcript
