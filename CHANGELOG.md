@@ -5,7 +5,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Changed
-- The History window is now the Dictate dashboard: larger stat tiles, this week's chart, top apps, and transcripts as cards with bigger text. Rows show labeled Paste, Copy and Delete buttons on hover, and Show more expands at once.
+- The History window is now the Dictate dashboard: larger stat tiles, this week's chart, top apps, and transcripts as cards with bigger text. Rows show labeled Paste, Copy and Delete buttons on hover, and Show more expands at once. Wide windows show a stats sidebar beside full-width transcripts, and an app filter shows transcripts for one app.
 
 ### Added
 - Extension popup with the health check and a Start dictation button. Clicking the toolbar icon no longer starts recording at once.
