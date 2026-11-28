@@ -32,6 +32,9 @@ codesign --force --sign "${ID:--}" "$APP"
 DEST="$HOME/Applications/Dictate.app"
 mkdir -p "$HOME/Applications"
 pkill -x Dictate || true
+sleep 0.5
 rm -rf "$DEST"
 cp -R "$APP" "$DEST"
+# Only one copy on disk, so Spotlight and Finder never launch a second instance.
+rm -rf "$APP"
 echo "installed $DEST"

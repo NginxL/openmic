@@ -83,7 +83,7 @@ struct Pill: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .standby(let openingTab):
-            Text(openingTab ? "Opening ChatGPT…" : "Get ready…")
+            Text(openingTab ? "Opening ChatGPT…" : "Building connection…")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.75))
         case .listening(let since):
             PulsingDot()

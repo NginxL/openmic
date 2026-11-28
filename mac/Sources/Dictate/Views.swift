@@ -6,7 +6,6 @@ import Charts
 struct PanelView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ctl: Controller
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,8 +63,7 @@ struct PanelView: View {
     }
 
     private func openHistory() {
-        openWindow(id: "history")
-        NSApp.activate(ignoringOtherApps: true)
+        HistoryWindow.shared.show()
     }
 }
 
@@ -127,7 +125,7 @@ struct HeroCard: View {
             }
             .font(.caption)
         case .starting:
-            Text("Get ready").font(.system(size: 15, weight: .semibold))
+            Text("Building connection").font(.system(size: 15, weight: .semibold))
             Text(ctl.openingTab ? "Opening ChatGPT, a few seconds" : "Speak after the chime")
                 .font(.caption).foregroundStyle(.secondary)
         case .recording:
@@ -353,8 +351,6 @@ struct HistoryView: View {
         }
         .navigationTitle("History")
         .frame(minWidth: 640, minHeight: 520)
-        .onAppear { NSApp.setActivationPolicy(.regular) }
-        .onDisappear { NSApp.setActivationPolicy(.accessory) }
     }
 
     private var emptyState: some View {

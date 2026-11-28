@@ -163,7 +163,7 @@ final class Controller: ObservableObject {
         case .starting, .recording:
             bridge.send(["cmd": "cancel", "sid": sid])
         case .transcribing:
-            break
+            guard Prefs.escDuringTranscribing else { return }
         default:
             return
         }
@@ -237,9 +237,13 @@ final class Controller: ObservableObject {
         }
     }
 
+    /// Waveform with a warning badge when offline; plain waveform if this macOS lacks the symbol.
+    static let offlineIcon = NSImage(systemSymbolName: "waveform.badge.exclamationmark", accessibilityDescription: nil) != nil
+        ? "waveform.badge.exclamationmark" : "waveform"
+
     var menuIcon: String {
         switch state {
-        case .idle: return connected ? "waveform" : "mic.slash"
+        case .idle: return connected ? "waveform" : Controller.offlineIcon
         case .starting, .recording: return "record.circle.fill"
         case .transcribing: return "ellipsis.circle"
         case .failed: return "exclamationmark.triangle"

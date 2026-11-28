@@ -12,6 +12,7 @@ enum Key {
     static let restoreClipboard = "restoreClipboard"
     static let maxMinutes = "maxMinutes"
     static let retentionDays = "retentionDays"    // 0 = keep forever
+    static let escDuringTranscribing = "escDuringTranscribing"
 }
 
 enum Prefs {
@@ -19,7 +20,7 @@ enum Prefs {
     static func register() {
         d.register(defaults: [
             Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true,
-            Key.autoPaste: true, Key.restoreClipboard: false, Key.maxMinutes: 4, Key.retentionDays: 0,
+            Key.autoPaste: true, Key.restoreClipboard: false, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
         ])
     }
     static var sounds: Bool { d.bool(forKey: Key.sounds) }
@@ -27,6 +28,7 @@ enum Prefs {
     static var autoPaste: Bool { d.bool(forKey: Key.autoPaste) }
     static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
     static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
+    static var escDuringTranscribing: Bool { d.bool(forKey: Key.escDuringTranscribing) }
     static var retentionDays: Int { d.integer(forKey: Key.retentionDays) }
     static var hotkey: HotkeyChoice { HotkeyChoice(rawValue: d.string(forKey: Key.hotkey) ?? "") ?? .rightOption }
 
@@ -98,6 +100,7 @@ struct GeneralPane: View {
     @AppStorage(Key.autoPaste) private var autoPaste = true
     @AppStorage(Key.restoreClipboard) private var restoreClipboard = false
     @AppStorage(Key.maxMinutes) private var maxMinutes = 4
+    @AppStorage(Key.escDuringTranscribing) private var escDuringTranscribing = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -130,6 +133,7 @@ struct GeneralPane: View {
                 Picker("Stop automatically after", selection: $maxMinutes) {
                     ForEach([1, 2, 4, 8], id: \.self) { Text("\($0) min").tag($0) }
                 }
+                Toggle("Esc also cancels while transcribing", isOn: $escDuringTranscribing)
                 Toggle("Play sounds", isOn: $sounds)
                 Toggle("Show floating pill", isOn: $showPill)
             }

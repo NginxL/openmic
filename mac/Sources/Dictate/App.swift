@@ -2,13 +2,16 @@ import SwiftUI
 
 @main
 struct DictateApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store: Store
     @StateObject private var ctl: Controller
 
     init() {
+        AppDelegate.handOffIfRunning()
         Prefs.register()
         let s = Store()
         _store = StateObject(wrappedValue: s)
+        HistoryWindow.shared.store = s
         _ctl = StateObject(wrappedValue: Controller(store: s))
     }
 
@@ -19,11 +22,6 @@ struct DictateApp: App {
             Image(systemName: ctl.menuIcon)
         }
         .menuBarExtraStyle(.window)
-
-        Window("History", id: "history") {
-            HistoryView().environmentObject(store)
-        }
-        .defaultSize(width: 720, height: 600)
 
         Settings {
             SettingsView().environmentObject(store).environmentObject(ctl)
