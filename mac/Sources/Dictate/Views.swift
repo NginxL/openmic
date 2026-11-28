@@ -325,6 +325,7 @@ enum Clipboard {
 
 // MARK: - History window
 
+/// Main window: stats, this week, top apps and the full transcript history.
 struct HistoryView: View {
     @EnvironmentObject var store: Store
     @State private var query = ""
@@ -347,26 +348,40 @@ struct HistoryView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            SummaryStrip()
-            Divider()
-            if filtered.isEmpty {
-                emptyState
-            } else {
-                List {
+        // ScrollView with a lazy stack, not List: expanding a long row re-lays out only that row.
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                if query.isEmpty {
+                    SummaryStrip().padding(.bottom, 28)
+                }
+                if filtered.isEmpty {
+                    emptyState
+                } else {
                     ForEach(sections, id: \.title) { section in
                         Section {
-                            ForEach(section.entries) { HistoryRow(entry: $0) }
+                            VStack(spacing: 10) {
+                                ForEach(section.entries) { HistoryRow(entry: $0) }
+                            }
+                            .padding(.bottom, 24)
                         } header: {
-                            Text(section.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(section.title).font(.system(size: 17, weight: .semibold))
+                                Text("\(section.entries.count)").font(.system(size: 13)).foregroundStyle(.secondary)
+                                Spacer()
+                            }
+                            .padding(.vertical, 10)
+                            .background(.background)
                         }
-                        .listSectionSeparator(.hidden)
                     }
                 }
-                .listStyle(.inset)
-                .scrollContentBackground(.hidden)
             }
+            .padding(.horizontal, 28)
+            .padding(.top, 20)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 980)
+            .frame(maxWidth: .infinity)
         }
+        .background(.background)
         .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
         .toolbar {
             ToolbarItem {
@@ -381,102 +396,216 @@ struct HistoryView: View {
                     .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
             }
         }
-        .navigationTitle("History")
-        .frame(minWidth: 640, minHeight: 520)
+        .navigationTitle("Dictate")
+        .frame(minWidth: 720, minHeight: 560)
     }
 
     private var emptyState: some View {
         VStack(spacing: 10) {
-            AppGlyph(size: 48).opacity(0.85)
-            Text(query.isEmpty ? "No dictations yet" : "No matches").font(.title3.weight(.semibold))
+            AppGlyph(size: 56).opacity(0.85)
+            Text(query.isEmpty ? "No dictations yet" : "No matches").font(.title2.weight(.semibold))
             Text(query.isEmpty ? "Tap your dictation key anywhere to start." : "Try a different search.")
-                .foregroundStyle(.secondary)
+                .font(.system(size: 14)).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 80)
     }
 }
 
+/// Stat tiles, this week's chart and top apps.
 struct SummaryStrip: View {
     @EnvironmentObject var store: Store
 
     var body: some View {
-        HStack(spacing: 12) {
-            stat("Dictations", Format.number(store.entries.count), "text.bubble")
-            stat("Words", Format.number(store.totalWords), "character.cursor.ibeam")
-            stat("Pace", "\(store.wpm) wpm", "speedometer")
-            stat("Time saved", Format.minutes(store.minutesSaved), "hourglass")
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                stat("Dictations", Format.number(store.entries.count), "text.bubble.fill")
+                stat("Words", Format.number(store.totalWords), "character.cursor.ibeam")
+                stat("Pace", "\(store.wpm)", "speedometer", unit: "wpm")
+                stat("Time saved", Format.minutes(store.minutesSaved), "hourglass")
+            }
+            HStack(alignment: .top, spacing: 14) {
+                week.frame(maxWidth: .infinity)
+                apps.frame(width: 260)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
     }
 
-    private func stat(_ label: String, _ value: String, _ symbol: String) -> some View {
-        HStack(spacing: 10) {
+    private func stat(_ label: String, _ value: String, _ symbol: String, unit: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Brand.gradient))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(value).font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Brand.gradient))
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(value).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+                    if let unit { Text(unit).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary) }
+                }
+                Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.primary.opacity(0.045)))
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tile()
+    }
+
+    private var week: some View {
+        let days = store.last7Days
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("This week").font(.system(size: 15, weight: .semibold))
+                Spacer()
+                Text("\(Format.number(days.reduce(0) { $0 + $1.words })) words")
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
+            }
+            Chart(days) { d in
+                BarMark(x: .value("Day", d.date, unit: .day), y: .value("Words", max(d.words, 0)))
+                    .cornerRadius(5)
+                    .foregroundStyle(Calendar.current.isDateInToday(d.date)
+                                     ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color.primary.opacity(0.18)))
+            }
+            .chartYAxis(.hidden)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .day)) { _ in
+                    AxisValueLabel(format: .dateTime.weekday(.abbreviated)).font(.system(size: 11))
+                }
+            }
+            .frame(minHeight: 110, maxHeight: .infinity)
+        }
+        .padding(18)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .tile()
+    }
+
+    private var apps: some View {
+        let top = store.topApps
+        let total = max(1, top.reduce(0) { $0 + $1.count })
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Top apps").font(.system(size: 15, weight: .semibold))
+            if top.isEmpty {
+                Text("None yet").font(.system(size: 13)).foregroundStyle(.secondary)
+            }
+            ForEach(top, id: \.app) { a in
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text(a.app).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                        Spacer()
+                        Text("\(a.count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    GeometryReader { g in
+                        Capsule().fill(.primary.opacity(0.08))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(Brand.gradient).frame(width: g.size.width * CGFloat(a.count) / CGFloat(total))
+                            }
+                    }
+                    .frame(height: 5)
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .tile()
+    }
+}
+
+private extension View {
+    func tile() -> some View {
+        background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.primary.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.primary.opacity(0.06)))
     }
 }
 
 struct HistoryRow: View {
     @EnvironmentObject var store: Store
     let entry: Entry
-    private var pasteHelp: String {
-        Paster.lastExternalApp?.localizedName.map { "Paste into \($0)" } ?? "Paste"
-    }
     @State private var hover = false
     @State private var copied = false
+    @State private var pasted = false
     @State private var expanded = false
 
+    private var long: Bool { entry.text.count > 320 }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(entry.text).font(.system(size: 13)).lineSpacing(2).textSelection(.enabled)
-                    .lineLimit(expanded ? nil : 4)
-                if entry.text.count > 320 {
-                    Button(expanded ? "Show less" : "Show more") { withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() } }
-                        .buttonStyle(.plain).font(.caption.weight(.medium)).foregroundStyle(Brand.violet)
-                }
-                HStack(spacing: 6) {
-                    Text(entry.app)
-                    Text("·")
-                    Text(entry.date, format: .dateTime.hour().minute())
-                    Text("·")
-                    Text("\(entry.words) words")
-                    if entry.seconds > 0 {
+        HStack(alignment: .top, spacing: 14) {
+            Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 32, height: 32)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(entry.text)
+                    .font(.system(size: 15)).lineSpacing(4).textSelection(.enabled)
+                    .lineLimit(expanded ? nil : 5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    Group {
+                        Text(entry.app).fontWeight(.medium)
                         Text("·")
-                        Text(Format.clock(entry.seconds))
+                        Text(entry.date, format: .dateTime.hour().minute())
+                        Text("·")
+                        Text("\(entry.words) words")
+                        if entry.seconds > 0 {
+                            Text("·")
+                            Text(Format.clock(entry.seconds))
+                        }
                     }
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    if long {
+                        // No animation: the full text appears at once.
+                        Button(expanded ? "Show less" : "Show more") { expanded.toggle() }
+                            .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.violet)
+                            .padding(.leading, 4)
+                    }
+                    Spacer(minLength: 8)
+                    HStack(spacing: 6) {
+                        RowAction(title: pasted ? "Pasted" : "Paste", symbol: pasted ? "checkmark" : "arrow.down.doc",
+                                  help: Paster.lastExternalApp?.localizedName.map { "Paste into \($0)" } ?? "Paste") {
+                            Paster.paste(entry.text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
+                            flash($pasted)
+                        }
+                        .disabled(Paster.lastExternalApp == nil)
+                        RowAction(title: copied ? "Copied" : "Copy", symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy to clipboard") {
+                            Clipboard.copy(entry.text)
+                            flash($copied)
+                        }
+                        RowAction(title: "Delete", symbol: "trash", help: "Delete this transcript", destructive: true) {
+                            store.delete(entry)
+                        }
+                    }
+                    .opacity(hover || copied || pasted ? 1 : 0)
                 }
-                .font(.caption).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 8)
-            HStack(spacing: 2) {
-                IconButton(symbol: "arrow.down.doc", help: pasteHelp) {
-                    Paster.paste(entry.text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
-                }
-                .disabled(Paster.lastExternalApp == nil)
-                IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy") {
-                    Clipboard.copy(entry.text)
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false }
-                }
-                IconButton(symbol: "trash", help: "Delete") { withAnimation { store.delete(entry) } }
-            }
-            .opacity(hover || copied ? 1 : 0)
         }
-        .padding(.vertical, 6)
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.primary.opacity(hover ? 0.07 : 0.04)))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
+    }
+
+    private func flash(_ flag: Binding<Bool>) {
+        flag.wrappedValue = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { flag.wrappedValue = false }
+    }
+}
+
+/// Labeled action button on a history row, so each action is clear without a tooltip.
+struct RowAction: View {
+    let title: String
+    let symbol: String
+    var help = ""
+    var destructive = false
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Capsule().fill(.primary.opacity(hover ? 0.14 : 0.08)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(destructive && hover ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
+        .onHover { hover = $0 }
+        .help(help)
     }
 }
