@@ -5,10 +5,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- Extension popup with the health check and a Start dictation button. Clicking the toolbar icon no longer starts recording at once.
+- Settings button in the History window toolbar.
 - Health check: the panel warns when the ChatGPT tab is missing, asleep, logged out or has no dictation button, with a fix button. Reload the extension and the ChatGPT tab after updating.
 - History rows have a Paste button that pastes the transcript into the last app you used.
 - Shift + dictation key, or the new panel button, pastes the last transcript again into the last app you used.
-- Snippets: saying only a trigger phrase pastes saved text.
+- Snippets: a trigger phrase, said alone or inside a sentence, is replaced with saved text.
 - Dictionary tab in Settings: find-and-replace rules applied to every transcript before pasting and saving.
 - Unit tests (`swift test` in `mac/`).
 - README screenshots, generated from real views by a snapshot mode and `scripts/screenshots.sh`.

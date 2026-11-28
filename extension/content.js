@@ -87,6 +87,7 @@ if (!window.__dictateV2) {
       health: async () => ({
         loggedIn: !buttons().some((b) => SEL.loginText.test(b.innerText.trim())),
         mic: !!find(SEL.startLabel) || isRecording(),
+        recording: isRecording(),
       }),
       start,
       stop: () => stop(false),

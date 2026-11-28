@@ -199,7 +199,7 @@ struct DictionaryPane: View {
                     }
                 }
                 Button("Add snippet") { snippets.snippets.append(Snippet(trigger: "", text: "")) }
-                Text("Say only the trigger, for example \"my email\", and the saved text is pasted instead.")
+                Text("Say the trigger, for example \"my email\", alone or inside a sentence, and the saved text replaces it.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
