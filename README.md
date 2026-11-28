@@ -35,6 +35,8 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 - **Pastes for you.** The transcript goes into the app you were using when you started.
 - **Floating status pill.** A live mic waveform while recording, a wave while ChatGPT transcribes, then "Pasted".
 - **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps.
+- **Dictionary.** Find-and-replace rules fix words ChatGPT gets wrong, such as names and product terms.
+- **Snippets.** Say a trigger such as "my email" and the saved text is pasted instead.
 - **Settings.** Appearance, launch at login, hotkey, auto-stop length, sounds, paste or copy only, clipboard restore and history retention.
 - **Rate limits.** One tab, randomized click timing, at least 3 seconds between dictations and at most 60 per hour.
 
@@ -132,11 +134,13 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Restore clipboard after pasting | On, Off | On |
 | Keep transcripts | Forever, 1, 7, 30, 90 days | Forever |
 
+The Dictionary tab holds find-and-replace rules. They run in order on every transcript before it is pasted and saved. Matching ignores case, and each rule can match whole words only. Snippets in the same tab paste saved text when the whole transcript is the trigger.
+
 ## Privacy
 
 - Audio goes to ChatGPT, exactly as when you click the mic yourself.
 - Dictate reads the mic level only to draw the waveform. It never records or stores audio.
-- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` with owner-only permissions (600) and never leave your Mac.
+- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` with owner-only permissions (600) and never leave your Mac. Dictionary rules are stored next to it in `dictionary.json`, and snippets in `snippets.json`.
 - No analytics and no network calls besides the local WebSocket.
 
 ## Troubleshooting
@@ -171,6 +175,7 @@ install.sh        first-time setup
 ```sh
 mac/build.sh             # rebuild and reinstall the app
 scripts/screenshots.sh   # regenerate docs/screenshots with sample data
+(cd mac && swift test)  # run unit tests
 ```
 
 `scripts/screenshots.sh` backs up your history, loads sample transcripts, runs the app in snapshot mode (`DICTATE_SNAPSHOTS=<dir>`), and restores your history.

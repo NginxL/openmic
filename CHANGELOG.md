@@ -6,6 +6,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 - Shift + dictation key, or the new panel button, pastes the last transcript again into the last app you used.
+- Snippets: saying only a trigger phrase pastes saved text.
+- Dictionary tab in Settings: find-and-replace rules applied to every transcript before pasting and saving.
+- Unit tests (`swift test` in `mac/`).
 - README screenshots, generated from real views by a snapshot mode and `scripts/screenshots.sh`.
 
 ### Fixed
