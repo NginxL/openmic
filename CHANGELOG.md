@@ -15,6 +15,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - README screenshots, generated from real views by a snapshot mode and `scripts/screenshots.sh`.
 
 ### Fixed
+- Stopping without speaking no longer leaves the app stuck on Transcribing. The extension reports "No speech detected" after a few seconds, the app gives up after 60 seconds at most, and the panel button cancels while transcribing.
 - A recording lost track of, for example after a password prompt, is found within seconds. The app takes it over so the next key press stops and pastes it. If ChatGPT stops on its own, the app shows an error instead of waiting.
 - A missed key release no longer cancels the next recording.
 - Settings window cut off the Output section.
