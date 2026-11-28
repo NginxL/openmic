@@ -43,7 +43,7 @@ enum Snapshots {
             ("pill-pasted", .pasted),
         ]
         for (name, phase) in phases {
-            save(Pill(phase: phase).environmentObject(ctl.meter).padding(20), name: name, dir: dir)
+            save(Pill(phase: phase).environmentObject(ctl.meter).fixedSize().padding(20), name: name, dir: dir)
         }
         exit(0)
     }
