@@ -11,9 +11,17 @@ struct Rule: Codable, Identifiable, Hashable {
 }
 
 enum Replacements {
-    /// Applies the rules in order. Empty `from` values are skipped.
+    /// Lowercases and drops surrounding spaces and punctuation, so "My email." matches "my email".
+    static func normalize(_ s: String) -> String {
+        s.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).lowercased()
+    }
+
+    /// Saying only a phrase pastes just its replacement, without the period ChatGPT adds.
+    /// Otherwise each rule replaces its phrase wherever it appears, in order.
     static func apply(_ rules: [Rule], to text: String) -> String {
-        rules.reduce(text) { out, r in
+        let whole = normalize(text)
+        if !whole.isEmpty, let r = rules.first(where: { normalize($0.from) == whole }) { return r.to }
+        return rules.reduce(text) { out, r in
             let find = r.from.trimmingCharacters(in: .whitespaces)
             guard !find.isEmpty else { return out }
             var pattern = NSRegularExpression.escapedPattern(for: find)
@@ -47,6 +55,17 @@ final class RuleStore: ObservableObject {
         if let data = try? Data(contentsOf: self.url) {
             rules = (try? JSONDecoder().decode([Rule].self, from: data)) ?? []
         }
+        migrateSnippets()
+    }
+
+    /// Snippets used to be a separate list. Move them into the rules once, then delete the old file.
+    private func migrateSnippets() {
+        struct Snippet: Decodable { var trigger: String; var text: String }
+        let old = url.deletingLastPathComponent().appendingPathComponent("snippets.json")
+        guard let data = try? Data(contentsOf: old),
+              let snippets = try? JSONDecoder().decode([Snippet].self, from: data) else { return }
+        rules += snippets.map { Rule(from: $0.trigger, to: $0.text) }
+        try? FileManager.default.removeItem(at: old)
     }
 
     func apply(to text: String) -> String { Replacements.apply(rules, to: text) }
@@ -59,57 +78,3 @@ final class RuleStore: ObservableObject {
     }
 }
 
-/// Saved text pasted when the whole transcript equals the trigger, such as "my email".
-struct Snippet: Codable, Identifiable, Hashable {
-    var id = UUID()
-    var trigger: String
-    var text: String
-}
-
-enum Snippets {
-    /// Lowercases and drops surrounding spaces and punctuation, so "My email." matches "my email".
-    static func normalize(_ s: String) -> String {
-        s.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).lowercased()
-    }
-
-    /// The snippet text if the whole transcript is a trigger, else nil.
-    static func match(_ snippets: [Snippet], _ transcript: String) -> String? {
-        let t = normalize(transcript)
-        guard !t.isEmpty else { return nil }
-        return snippets.first { normalize($0.trigger) == t }?.text
-    }
-
-    /// Replaces each trigger phrase with its text. Saying only a trigger pastes just the text,
-    /// without the period ChatGPT adds. Inside a sentence, triggers match whole words, ignoring case.
-    static func apply(_ snippets: [Snippet], to transcript: String) -> String {
-        if let whole = match(snippets, transcript) { return whole }
-        let rules = snippets.map { Rule(from: normalize($0.trigger), to: $0.text) }
-        return Replacements.apply(rules, to: transcript)
-    }
-}
-
-/// Snippets, saved as JSON next to the history file.
-@MainActor
-final class SnippetStore: ObservableObject {
-    static let shared = SnippetStore()
-
-    @Published var snippets: [Snippet] = [] { didSet { save() } }
-    private let url: URL
-
-    init() {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("chatgpt-dictate", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        url = dir.appendingPathComponent("snippets.json")
-        if let data = try? Data(contentsOf: url) {
-            snippets = (try? JSONDecoder().decode([Snippet].self, from: data)) ?? []
-        }
-    }
-
-    private func save() {
-        let enc = JSONEncoder()
-        enc.outputFormatting = .prettyPrinted
-        try? enc.encode(snippets).write(to: url, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-    }
-}

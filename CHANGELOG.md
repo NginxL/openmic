@@ -10,12 +10,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Health check: the panel warns when the ChatGPT tab is missing, asleep, logged out or has no dictation button, with a fix button. Reload the extension and the ChatGPT tab after updating.
 - History rows have a Paste button that pastes the transcript into the last app you used.
 - Shift + dictation key, or the new panel button, pastes the last transcript again into the last app you used.
-- Snippets: a trigger phrase, said alone or inside a sentence, is replaced with saved text.
-- Dictionary tab in Settings: find-and-replace rules applied to every transcript before pasting and saving.
+- Dictionary tab in Settings: one list of "When I say" and "Type" pairs that fixes words and expands shortcuts such as "my email".
 - Unit tests (`swift test` in `mac/`).
 - README screenshots, generated from real views by a snapshot mode and `scripts/screenshots.sh`.
 
 ### Fixed
+- A recording lost track of, for example after a password prompt, is found within seconds. The app takes it over so the next key press stops and pastes it. If ChatGPT stops on its own, the app shows an error instead of waiting.
+- A missed key release no longer cancels the next recording.
 - Settings window cut off the Output section.
 
 ## [0.3.1] - 2026-11-29

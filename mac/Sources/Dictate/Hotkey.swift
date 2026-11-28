@@ -51,10 +51,10 @@ final class Hotkey {
                 isDown = false
                 onUp?(Date().timeIntervalSince(downAt))
             }
-        case .flagsChanged where isDown:
-            onChord?()
-        case .keyDown where isDown:
-            onChord?()
+        case .flagsChanged where isDown, .keyDown where isDown:
+            // A password prompt or other secure input can swallow the key-up. If the key is no longer
+            // held, forget the press instead of treating this key as a chord that cancels the recording.
+            if e.modifierFlags.contains(Prefs.hotkey.flag) { onChord?() } else { isDown = false }
         case .keyDown where e.keyCode == Hotkey.escape:
             onEscape?()
         default:

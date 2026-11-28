@@ -24,7 +24,7 @@ final class ReplacementsTests: XCTestCase {
 
     func testRulesRunInOrder() {
         let r = [Rule(from: "a", to: "b"), Rule(from: "b", to: "c")]
-        XCTEqual(Replacements.apply(r, to: "a"), "c")
+        XCTEqual(Replacements.apply(r, to: "x a"), "x c")
     }
 
     func testTemplateCharactersAreLiteral() {
@@ -41,26 +41,18 @@ private func XCTEqual(_ a: String, _ b: String, file: StaticString = #filePath, 
     XCTAssertEqual(a, b, file: file, line: line)
 }
 
-final class SnippetsTests: XCTestCase {
-    let s = [Snippet(trigger: "my email", text: "me@example.com")]
-
-    func testWholeTranscriptMatchIgnoresCaseAndPunctuation() {
-        XCTAssertEqual(Snippets.match(s, "My email."), "me@example.com")
-    }
+final class ShortcutTests: XCTestCase {
+    let r = [Rule(from: "my email", to: "me@example.com")]
 
     func testPhraseInsideSentenceIsReplaced() {
-        XCTAssertEqual(Snippets.apply(s, to: "Send it to My Email please."), "Send it to me@example.com please.")
+        XCTAssertEqual(Replacements.apply(r, to: "Send it to My Email please."), "Send it to me@example.com please.")
     }
 
     func testWholeTranscriptDropsPunctuation() {
-        XCTAssertEqual(Snippets.apply(s, to: "My email."), "me@example.com")
+        XCTAssertEqual(Replacements.apply(r, to: "My email."), "me@example.com")
     }
 
-    func testTriggerInsideAWordDoesNotMatch() {
-        XCTAssertEqual(Snippets.apply(s, to: "dummy emails"), "dummy emails")
-    }
-
-    func testEmptyTranscriptDoesNotMatch() {
-        XCTAssertNil(Snippets.match([Snippet(trigger: "", text: "x")], "."))
+    func testPhraseInsideAWordDoesNotMatch() {
+        XCTAssertEqual(Replacements.apply(r, to: "dummy emails"), "dummy emails")
     }
 }
