@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- README screenshots, generated from real views by a snapshot mode and `scripts/screenshots.sh`.
+
+### Fixed
+- Settings window cut off the Output section.
+
 ## [0.3.1] - 2026-11-29
 
 ### Security

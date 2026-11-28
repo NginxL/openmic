@@ -146,7 +146,7 @@ struct GeneralPane: View {
             }
         }
         .formStyle(.grouped)
-        .frame(height: 520)
+        .frame(height: 640)
     }
 
     private func setLogin(_ on: Bool) {

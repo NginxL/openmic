@@ -44,6 +44,15 @@ final class AudioMeter: ObservableObject {
         do { try e.start(); engine = e } catch { NSLog("[dictate] meter: \(error)") }
     }
 
+    /// Fake speech levels for README screenshots.
+    func simulate() {
+        levels = (0..<AudioMeter.barCount).map { i -> CGFloat in
+            let wave: Double = abs(sin(Double(i) * 0.55))
+            let damp: Double = i % 3 == 0 ? 0.6 : 1
+            return CGFloat(0.25 + 0.6 * wave * damp)
+        }
+    }
+
     private func push(_ v: CGFloat) {
         levels.removeFirst()
         levels.append(v)

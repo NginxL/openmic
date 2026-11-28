@@ -7,7 +7,7 @@ struct DictateApp: App {
     @StateObject private var ctl: Controller
 
     init() {
-        AppDelegate.handOffIfRunning()
+        if Snapshots.dir == nil { AppDelegate.handOffIfRunning() }
         Prefs.register()
         let s = Store()
         _store = StateObject(wrappedValue: s)

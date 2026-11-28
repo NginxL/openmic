@@ -40,6 +40,7 @@ final class Controller: ObservableObject {
     }
 
     private func boot() {
+        if Snapshots.dir != nil { Snapshots.run(store: store, ctl: self); return }
         Prefs.applyAppearance()
         store.purge(olderThanDays: Prefs.retentionDays)
         Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
