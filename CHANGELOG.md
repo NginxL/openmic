@@ -5,6 +5,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ## [Unreleased]
 
 ### Added
+- History rows have a Paste button that pastes the transcript into the last app you used.
 - Shift + dictation key, or the new panel button, pastes the last transcript again into the last app you used.
 - Snippets: saying only a trigger phrase pastes saved text.
 - Dictionary tab in Settings: find-and-replace rules applied to every transcript before pasting and saving.

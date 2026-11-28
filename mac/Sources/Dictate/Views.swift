@@ -400,6 +400,9 @@ struct SummaryStrip: View {
 struct HistoryRow: View {
     @EnvironmentObject var store: Store
     let entry: Entry
+    private var pasteHelp: String {
+        Paster.lastExternalApp?.localizedName.map { "Paste into \($0)" } ?? "Paste"
+    }
     @State private var hover = false
     @State private var copied = false
     @State private var expanded = false
@@ -429,6 +432,10 @@ struct HistoryRow: View {
             }
             Spacer(minLength: 8)
             HStack(spacing: 2) {
+                IconButton(symbol: "arrow.down.doc", help: pasteHelp) {
+                    Paster.paste(entry.text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
+                }
+                .disabled(Paster.lastExternalApp == nil)
                 IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy") {
                     Clipboard.copy(entry.text)
                     copied = true

@@ -48,7 +48,7 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/pill-standby.png" width="200" alt="Standby pill"> | <img src="docs/screenshots/pill-listening.png" width="200" alt="Listening pill"> | <img src="docs/screenshots/pill-transcribing.png" width="200" alt="Transcribing pill"> | <img src="docs/screenshots/pill-pasted.png" width="140" alt="Pasted pill"> |
 
-**History.** Search, day groups, stats, and copy or delete on hover.
+**History.** Search, day groups, stats, and paste, copy or delete on hover.
 
 <img src="docs/screenshots/history.png" width="720" alt="History window">
 
