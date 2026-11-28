@@ -1,6 +1,25 @@
 import AppKit
 import ApplicationServices
 
+/// What the extension found in the ChatGPT tab.
+struct Health: Equatable {
+    var tab: Bool
+    var ready: Bool
+    var loggedIn: Bool
+    var mic: Bool
+
+    enum Fix: String { case openTab = "Open ChatGPT", reloadTab = "Reload tab", showTab = "Show tab" }
+
+    /// The first problem, with the fix to offer. nil when all is well.
+    var problem: (message: String, fix: Fix)? {
+        if !tab { return ("No ChatGPT tab is open.", .openTab) }
+        if !ready { return ("The ChatGPT tab is asleep or still loading.", .reloadTab) }
+        if !loggedIn { return ("You are logged out of ChatGPT. Log in, then check again.", .showTab) }
+        if !mic { return ("ChatGPT's dictation button was not found.", .reloadTab) }
+        return nil
+    }
+}
+
 /// Dictation state machine: hotkey in, extension commands out, paste and history at the end.
 @MainActor
 final class Controller: ObservableObject {
@@ -13,7 +32,9 @@ final class Controller: ObservableObject {
     static let holdThreshold: TimeInterval = 0.4
 
     @Published var state: State = .idle { didSet { syncPill() } }
-    @Published var connected = false
+    @Published var connected = false { didSet { if connected { checkHealth() } else { health = nil } } }
+    /// Last health report from the extension. nil until the first reply.
+    @Published private(set) var health: Health?
     @Published var axTrusted = AXIsProcessTrusted()
     @Published private(set) var pillPhase: PillPhase?
     /// The extension is loading a fresh ChatGPT tab before it can record.
@@ -136,6 +157,16 @@ final class Controller: ObservableObject {
         }
     }
 
+    func checkHealth() {
+        guard connected else { return }
+        bridge.send(["cmd": "health"])
+    }
+
+    /// Runs a fix in Chrome. The extension reports health again after reloading.
+    func apply(_ fix: Health.Fix) {
+        bridge.send(["cmd": fix == .showTab ? "showTab" : "reloadTab"])
+    }
+
     /// Pastes the newest transcript again into the last app that was in front.
     func repasteLast() {
         guard let text = store.entries.first?.text else { return fail("No transcript to paste") }
@@ -202,12 +233,15 @@ final class Controller: ObservableObject {
     private func handle(_ m: [String: Any]) {
         let event = m["event"] as? String
         if let s = m["sid"] as? String, s != sid { return }
-        if m["sid"] == nil, !["hello", "hotkey", "ping"].contains(event ?? "") { return }
+        if m["sid"] == nil, !["hello", "hotkey", "ping", "health"].contains(event ?? "") { return }
         switch event {
         case "hello":
             connected = true
         case "hotkey":
             toggle()
+        case "health":
+            health = Health(tab: m["tab"] as? Bool ?? false, ready: m["ready"] as? Bool ?? false,
+                            loggedIn: m["loggedIn"] as? Bool ?? false, mic: m["mic"] as? Bool ?? false)
         case "opening":
             openingTab = true
         case "recording":

@@ -29,6 +29,9 @@ chrome.runtime.onStartup.addListener(connect);
 // sid ties every event to the session that asked for it, so the app can ignore stale results.
 async function onAppMessage(m) {
   if (!m.cmd) return;
+  if (m.cmd === 'health') return send({ event: 'health', ...(await health()) });
+  if (m.cmd === 'reloadTab') return reloadTab();
+  if (m.cmd === 'showTab') return showTab();
   const sid = m.sid;
   if (m.cmd === 'stop') send({ event: 'transcribing', sid });
   const res = await run(m.cmd, sid);
@@ -102,6 +105,39 @@ async function run(action, sid) {
   } finally {
     if (action === 'start') busy = false;
   }
+}
+
+// ---------- Health check ----------
+// Read-only: never opens a tab, clicks, or counts toward the rate limit.
+async function findTab() {
+  const [pinned] = await chrome.tabs.query({ url: CHATGPT, pinned: true });
+  return pinned || (await chrome.tabs.query({ url: CHATGPT }))[0];
+}
+
+async function health() {
+  const tab = await findTab();
+  if (!tab) return { tab: false };
+  if (tab.discarded || tab.status !== 'complete') return { tab: true, ready: false };
+  try {
+    const res = await dispatch(tab.id, 'health');
+    return { tab: true, ready: true, loggedIn: !!res?.loggedIn, mic: !!res?.mic };
+  } catch {
+    return { tab: true, ready: false };
+  }
+}
+
+async function reloadTab() {
+  const tab = await findTab();
+  if (tab) await chrome.tabs.reload(tab.id);
+  else await getTab();
+  setTimeout(async () => send({ event: 'health', ...(await health()) }), 4000);
+}
+
+async function showTab() {
+  const tab = await findTab();
+  if (!tab) return reloadTab();
+  await chrome.tabs.update(tab.id, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true });
 }
 
 // ---------- Chrome hotkey and icon (work without the Mac app) ----------

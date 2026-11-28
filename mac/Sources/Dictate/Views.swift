@@ -13,6 +13,7 @@ struct PanelView: View {
             Divider().opacity(0.5)
             VStack(spacing: 10) {
                 if !ctl.axTrusted { PermissionBanner() }
+                if let p = ctl.health?.problem { HealthBanner(message: p.message, fix: p.fix) }
                 HeroCard()
                 MetricsCard()
                 WeekCard()
@@ -23,6 +24,7 @@ struct PanelView: View {
             footer
         }
         .frame(width: 360)
+        .onAppear { ctl.checkHealth() }
     }
 
     private var header: some View {
@@ -66,6 +68,28 @@ struct PanelView: View {
 
     private func openHistory() {
         HistoryWindow.shared.show()
+    }
+}
+
+/// Shown when the extension reports a problem with the ChatGPT tab.
+struct HealthBanner: View {
+    @EnvironmentObject var ctl: Controller
+    let message: String
+    let fix: Health.Fix
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text(message).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            VStack(spacing: 4) {
+                Button(fix.rawValue) { ctl.apply(fix) }.controlSize(.small)
+                Button("Check again") { ctl.checkHealth() }.controlSize(.small).buttonStyle(.plain)
+                    .foregroundStyle(.secondary).font(.caption)
+            }
+        }
+        .padding(10)
+        .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
