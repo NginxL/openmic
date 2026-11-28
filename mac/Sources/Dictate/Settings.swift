@@ -163,6 +163,7 @@ struct GeneralPane: View {
 
 struct DictionaryPane: View {
     @ObservedObject private var store = RuleStore.shared
+    @ObservedObject private var snippets = SnippetStore.shared
 
     var body: some View {
         Form {
@@ -183,6 +184,22 @@ struct DictionaryPane: View {
                 Button("Add rule") { store.rules.append(Rule(from: "", to: "")) }
             } footer: {
                 Text("Rules run in order on every transcript, before pasting and saving. Matching ignores case.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Snippets") {
+                ForEach($snippets.snippets) { $sn in
+                    HStack(alignment: .top) {
+                        TextField("Say", text: $sn.trigger).labelsHidden().frame(width: 120)
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                        TextField("Paste", text: $sn.text, axis: .vertical).labelsHidden().lineLimit(1...4)
+                        Button {
+                            snippets.snippets.removeAll { $0.id == sn.id }
+                        } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Button("Add snippet") { snippets.snippets.append(Snippet(trigger: "", text: "")) }
+                Text("Say only the trigger, for example \"my email\", and the saved text is pasted instead.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

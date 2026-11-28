@@ -40,3 +40,19 @@ final class ReplacementsTests: XCTestCase {
 private func XCTEqual(_ a: String, _ b: String, file: StaticString = #filePath, line: UInt = #line) {
     XCTAssertEqual(a, b, file: file, line: line)
 }
+
+final class SnippetsTests: XCTestCase {
+    let s = [Snippet(trigger: "my email", text: "me@example.com")]
+
+    func testWholeTranscriptMatchIgnoresCaseAndPunctuation() {
+        XCTAssertEqual(Snippets.match(s, "My email."), "me@example.com")
+    }
+
+    func testPhraseInsideLongerTranscriptDoesNotMatch() {
+        XCTAssertNil(Snippets.match(s, "send it to my email please"))
+    }
+
+    func testEmptyTranscriptDoesNotMatch() {
+        XCTAssertNil(Snippets.match([Snippet(trigger: "", text: "x")], "."))
+    }
+}
