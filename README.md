@@ -37,7 +37,7 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 - **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps.
 - **Health check.** The menu bar panel warns when the ChatGPT tab is missing, asleep or logged out, with a one-click fix.
 - **Dictionary.** Find-and-replace rules fix words ChatGPT gets wrong, such as names and product terms.
-- **Snippets.** Say a trigger such as "my email" and the saved text is pasted instead.
+- **Snippets.** Say a trigger such as "my email", alone or inside a sentence, and the saved text replaces it.
 - **Settings.** Appearance, launch at login, hotkey, auto-stop length, sounds, paste or copy only, clipboard restore and history retention.
 - **Rate limits.** One tab, randomized click timing, at least 3 seconds between dictations and at most 60 per hour.
 
@@ -118,7 +118,7 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Click the menu bar waveform | Status, stats, recent transcripts. |
 | Click the app icon | Open History. |
 
-`⌘⇧1` in Chrome also toggles dictation. Without the app running, it copies the transcript to the clipboard.
+`⌘⇧1` in Chrome also toggles dictation. Without the app running, it copies the transcript to the clipboard. Clicking the extension's toolbar icon opens a popup with the health check and a Start dictation button.
 
 ## Settings
 

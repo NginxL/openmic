@@ -120,7 +120,7 @@ async function health() {
   if (tab.discarded || tab.status !== 'complete') return { tab: true, ready: false };
   try {
     const res = await dispatch(tab.id, 'health');
-    return { tab: true, ready: true, loggedIn: !!res?.loggedIn, mic: !!res?.mic };
+    return { tab: true, ready: true, loggedIn: !!res?.loggedIn, mic: !!res?.mic, recording: !!res?.recording };
   } catch {
     return { tab: true, ready: false };
   }
@@ -154,7 +154,19 @@ async function standaloneToggle() {
 }
 
 chrome.commands.onCommand.addListener((cmd) => { if (cmd === 'toggle-dictation') standaloneToggle(); });
-chrome.action.onClicked.addListener(() => standaloneToggle());
+// The toolbar icon opens popup.html, which asks for status and starts dictation through these messages.
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  const handlers = {
+    'popup-status': async () => ({ app: appConnected(), ...(await health()) }),
+    'popup-toggle': async () => { standaloneToggle(); return {}; },
+    'popup-reload': async () => { await reloadTab(); return {}; },
+    'popup-show': async () => { await showTab(); return {}; },
+  };
+  const run = handlers[msg?.type];
+  if (!run) return;
+  run().then(reply);
+  return true;
+});
 
 async function copy(text) {
   if (!(await chrome.offscreen.hasDocument())) {

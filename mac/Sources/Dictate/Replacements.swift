@@ -78,6 +78,14 @@ enum Snippets {
         guard !t.isEmpty else { return nil }
         return snippets.first { normalize($0.trigger) == t }?.text
     }
+
+    /// Replaces each trigger phrase with its text. Saying only a trigger pastes just the text,
+    /// without the period ChatGPT adds. Inside a sentence, triggers match whole words, ignoring case.
+    static func apply(_ snippets: [Snippet], to transcript: String) -> String {
+        if let whole = match(snippets, transcript) { return whole }
+        let rules = snippets.map { Rule(from: normalize($0.trigger), to: $0.text) }
+        return Replacements.apply(rules, to: transcript)
+    }
 }
 
 /// Snippets, saved as JSON next to the history file.

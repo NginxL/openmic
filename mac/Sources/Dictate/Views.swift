@@ -374,6 +374,11 @@ struct HistoryView: View {
                 }
                 .help("Show history.json in Finder")
             }
+            ToolbarItem {
+                SettingsLink { Label("Settings", systemImage: "gearshape") }
+                    .help("Settings")
+                    .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
+            }
         }
         .navigationTitle("History")
         .frame(minWidth: 640, minHeight: 520)

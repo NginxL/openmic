@@ -48,8 +48,16 @@ final class SnippetsTests: XCTestCase {
         XCTAssertEqual(Snippets.match(s, "My email."), "me@example.com")
     }
 
-    func testPhraseInsideLongerTranscriptDoesNotMatch() {
-        XCTAssertNil(Snippets.match(s, "send it to my email please"))
+    func testPhraseInsideSentenceIsReplaced() {
+        XCTAssertEqual(Snippets.apply(s, to: "Send it to My Email please."), "Send it to me@example.com please.")
+    }
+
+    func testWholeTranscriptDropsPunctuation() {
+        XCTAssertEqual(Snippets.apply(s, to: "My email."), "me@example.com")
+    }
+
+    func testTriggerInsideAWordDoesNotMatch() {
+        XCTAssertEqual(Snippets.apply(s, to: "dummy emails"), "dummy emails")
     }
 
     func testEmptyTranscriptDoesNotMatch() {
