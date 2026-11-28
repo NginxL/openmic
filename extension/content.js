@@ -84,6 +84,10 @@ if (!window.__dictateV2) {
     if (msg.type !== 'dictate') return;
     const run = {
       status: async () => ({ recording: isRecording() }),
+      health: async () => ({
+        loggedIn: !buttons().some((b) => SEL.loginText.test(b.innerText.trim())),
+        mic: !!find(SEL.startLabel) || isRecording(),
+      }),
       start,
       stop: () => stop(false),
       cancel,
