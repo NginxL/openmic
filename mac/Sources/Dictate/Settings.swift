@@ -84,6 +84,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             GeneralPane().tabItem { Label("General", systemImage: "gearshape") }
+            DictionaryPane().tabItem { Label("Dictionary", systemImage: "character.book.closed") }
             HistoryPane().tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
             AboutPane().tabItem { Label("About", systemImage: "info.circle") }
         }
@@ -122,7 +123,7 @@ struct GeneralPane: View {
                 Picker("Dictation key", selection: $hotkey) {
                     ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
                 }
-                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels.")
+                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
                     .font(.caption).foregroundStyle(.secondary)
                 if hotkey == HotkeyChoice.fn.rawValue {
                     Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
@@ -157,6 +158,53 @@ struct GeneralPane: View {
             loginError = "Could not change login item: \(error.localizedDescription)"
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+struct DictionaryPane: View {
+    @ObservedObject private var store = RuleStore.shared
+    @ObservedObject private var snippets = SnippetStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach($store.rules) { $rule in
+                    HStack {
+                        TextField("Heard", text: $rule.from).labelsHidden()
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                        TextField("Replace with", text: $rule.to).labelsHidden()
+                        Toggle("Whole word", isOn: $rule.wholeWord).toggleStyle(.checkbox)
+                            .help("Match only whole words.")
+                        Button {
+                            store.rules.removeAll { $0.id == rule.id }
+                        } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Button("Add rule") { store.rules.append(Rule(from: "", to: "")) }
+            } footer: {
+                Text("Rules run in order on every transcript, before pasting and saving. Matching ignores case.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Snippets") {
+                ForEach($snippets.snippets) { $sn in
+                    HStack(alignment: .top) {
+                        TextField("Say", text: $sn.trigger).labelsHidden().frame(width: 120)
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                        TextField("Paste", text: $sn.text, axis: .vertical).labelsHidden().lineLimit(1...4)
+                        Button {
+                            snippets.snippets.removeAll { $0.id == sn.id }
+                        } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                Button("Add snippet") { snippets.snippets.append(Snippet(trigger: "", text: "")) }
+                Text("Say only the trigger, for example \"my email\", and the saved text is pasted instead.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 420)
     }
 }
 
