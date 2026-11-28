@@ -39,6 +39,12 @@ struct PanelView: View {
             }
             Spacer()
             IconButton(symbol: "clock.arrow.circlepath", help: "History") { openHistory() }
+            SettingsLink {
+                Image(systemName: "gearshape").font(.system(size: 13, weight: .medium))
+                    .frame(width: 28, height: 28).contentShape(Circle())
+            }
+            .buttonStyle(.plain).foregroundStyle(.secondary).help("Settings")
+            .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
     }
@@ -83,6 +89,8 @@ struct PermissionBanner: View {
 struct HeroCard: View {
     @EnvironmentObject var ctl: Controller
     @EnvironmentObject var meter: AudioMeter
+    @AppStorage(Key.hotkey) private var hotkeyRaw = HotkeyChoice.rightOption.rawValue
+    private var hotkey: HotkeyChoice { HotkeyChoice(rawValue: hotkeyRaw) ?? .rightOption }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -114,7 +122,7 @@ struct HeroCard: View {
             Text("Ready to dictate").font(.system(size: 15, weight: .semibold))
             HStack(spacing: 4) {
                 Text("Tap").foregroundStyle(.secondary)
-                Keycap(text: "Right ⌥")
+                Keycap(text: hotkey.short)
                 Text("or hold to talk").foregroundStyle(.secondary)
             }
             .font(.caption)
@@ -353,7 +361,7 @@ struct HistoryView: View {
         VStack(spacing: 10) {
             AppGlyph(size: 48).opacity(0.85)
             Text(query.isEmpty ? "No dictations yet" : "No matches").font(.title3.weight(.semibold))
-            Text(query.isEmpty ? "Tap Right Option anywhere to start." : "Try a different search.")
+            Text(query.isEmpty ? "Tap your dictation key anywhere to start." : "Try a different search.")
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

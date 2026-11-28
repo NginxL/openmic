@@ -1,8 +1,7 @@
 import AppKit
 
-/// Watches Right Option globally. Needs the Accessibility permission.
+/// Watches the chosen dictation key globally. Needs the Accessibility permission.
 final class Hotkey {
-    static let rightOption: UInt16 = 61
     static let escape: UInt16 = 53
 
     var onDown: (() -> Void)?
@@ -34,8 +33,8 @@ final class Hotkey {
 
     private func handle(_ e: NSEvent) {
         switch e.type {
-        case .flagsChanged where e.keyCode == Hotkey.rightOption:
-            let down = e.modifierFlags.contains(.option)
+        case .flagsChanged where e.keyCode == Prefs.hotkey.keyCode:
+            let down = e.modifierFlags.contains(Prefs.hotkey.flag)
             if down && !isDown {
                 isDown = true
                 downAt = Date()

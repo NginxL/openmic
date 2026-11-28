@@ -33,6 +33,16 @@ final class Store: ObservableObject {
 
     func add(_ e: Entry) { entries.insert(e, at: 0); save() }
     func delete(_ e: Entry) { entries.removeAll { $0.id == e.id }; save() }
+    func clear() { entries.removeAll(); save() }
+
+    /// Deletes transcripts older than `days`. 0 keeps everything.
+    func purge(olderThanDays days: Int) {
+        guard days > 0 else { return }
+        let cutoff = Date().addingTimeInterval(-Double(days) * 86400)
+        let before = entries.count
+        entries.removeAll { $0.date < cutoff }
+        if entries.count != before { save() }
+    }
 
     private func save() {
         let enc = JSONEncoder()

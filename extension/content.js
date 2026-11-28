@@ -52,6 +52,26 @@ if (!window.__dictateV2) {
     return { state: 'done', transcript };
   }
 
+  // Esc: throw the recording away and return at once.
+  async function cancel() {
+    const form = composer()?.closest('form');
+    const x = form && [...form.querySelectorAll('button')]
+      .find((b) => SEL.cancelLabel.test(b.getAttribute('aria-label') || ''));
+    if (x) { x.click(); return { state: 'cancelled' }; }
+    const btn = find(SEL.stopLabel);
+    if (btn) { btn.click(); clearWhenTranscriptLands(); }
+    return { state: 'cancelled' };
+  }
+
+  // Fallback when there is no discard button: let ChatGPT finish, then wipe the text.
+  async function clearWhenTranscriptLands() {
+    for (let i = 0; i < 180; i++) {
+      await sleep(250);
+      const t = text();
+      if (t && t !== before) { await sleep(800); clearComposer(); return; }
+    }
+  }
+
   function clearComposer() {
     const c = composer();
     if (!c) return;
@@ -66,7 +86,7 @@ if (!window.__dictateV2) {
       status: async () => ({ recording: isRecording() }),
       start,
       stop: () => stop(false),
-      cancel: () => stop(true),
+      cancel,
     }[msg.action];
     if (!run) return;
     run().then(reply);

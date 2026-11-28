@@ -1,0 +1,228 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+/// UserDefaults keys and defaults. Views use @AppStorage with these keys; the controller reads `Prefs`.
+enum Key {
+    static let appearance = "appearance"          // system | light | dark
+    static let hotkey = "hotkey"                  // rightOption | rightCommand | fn
+    static let sounds = "sounds"
+    static let showPill = "showPill"
+    static let autoPaste = "autoPaste"
+    static let restoreClipboard = "restoreClipboard"
+    static let maxMinutes = "maxMinutes"
+    static let retentionDays = "retentionDays"    // 0 = keep forever
+}
+
+enum Prefs {
+    static let d = UserDefaults.standard
+    static func register() {
+        d.register(defaults: [
+            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true,
+            Key.autoPaste: true, Key.restoreClipboard: false, Key.maxMinutes: 4, Key.retentionDays: 0,
+        ])
+    }
+    static var sounds: Bool { d.bool(forKey: Key.sounds) }
+    static var showPill: Bool { d.bool(forKey: Key.showPill) }
+    static var autoPaste: Bool { d.bool(forKey: Key.autoPaste) }
+    static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
+    static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
+    static var retentionDays: Int { d.integer(forKey: Key.retentionDays) }
+    static var hotkey: HotkeyChoice { HotkeyChoice(rawValue: d.string(forKey: Key.hotkey) ?? "") ?? .rightOption }
+
+    static func applyAppearance() {
+        switch d.string(forKey: Key.appearance) {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: NSApp.appearance = nil
+        }
+    }
+
+    static func play(_ name: String) {
+        if sounds { NSSound(named: name)?.play() }
+    }
+}
+
+enum HotkeyChoice: String, CaseIterable, Identifiable {
+    case rightOption, rightCommand, fn
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .rightOption: return "Right Option ⌥"
+        case .rightCommand: return "Right Command ⌘"
+        case .fn: return "Fn 🌐"
+        }
+    }
+    var short: String {
+        switch self {
+        case .rightOption: return "Right ⌥"
+        case .rightCommand: return "Right ⌘"
+        case .fn: return "Fn"
+        }
+    }
+    var keyCode: UInt16 {
+        switch self {
+        case .rightOption: return 61
+        case .rightCommand: return 54
+        case .fn: return 63
+        }
+    }
+    var flag: NSEvent.ModifierFlags {
+        switch self {
+        case .rightOption: return .option
+        case .rightCommand: return .command
+        case .fn: return .function
+        }
+    }
+}
+
+// MARK: - Settings window
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralPane().tabItem { Label("General", systemImage: "gearshape") }
+            HistoryPane().tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
+            AboutPane().tabItem { Label("About", systemImage: "info.circle") }
+        }
+        .frame(width: 500)
+        .onAppear { NSApp.activate(ignoringOtherApps: true) }
+    }
+}
+
+struct GeneralPane: View {
+    @AppStorage(Key.appearance) private var appearance = "system"
+    @AppStorage(Key.hotkey) private var hotkey = HotkeyChoice.rightOption.rawValue
+    @AppStorage(Key.sounds) private var sounds = true
+    @AppStorage(Key.showPill) private var showPill = true
+    @AppStorage(Key.autoPaste) private var autoPaste = true
+    @AppStorage(Key.restoreClipboard) private var restoreClipboard = false
+    @AppStorage(Key.maxMinutes) private var maxMinutes = 4
+    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Appearance", selection: $appearance) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: appearance) { Prefs.applyAppearance() }
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { setLogin($0) }
+                if let loginError { Text(loginError).font(.caption).foregroundStyle(.orange) }
+            }
+            Section("Hotkey") {
+                Picker("Dictation key", selection: $hotkey) {
+                    ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if hotkey == HotkeyChoice.fn.rawValue {
+                    Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+            Section("Recording") {
+                Picker("Stop automatically after", selection: $maxMinutes) {
+                    ForEach([1, 2, 4, 8], id: \.self) { Text("\($0) min").tag($0) }
+                }
+                Toggle("Play sounds", isOn: $sounds)
+                Toggle("Show floating pill", isOn: $showPill)
+            }
+            Section("Output") {
+                Toggle("Paste into the active app", isOn: $autoPaste)
+                Toggle("Restore my clipboard after pasting", isOn: $restoreClipboard)
+                    .disabled(!autoPaste)
+                Text(autoPaste ? "The transcript is typed where your cursor is." : "The transcript is only copied. Press ⌘V to paste.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 520)
+    }
+
+    private func setLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = nil
+        } catch {
+            loginError = "Could not change login item: \(error.localizedDescription)"
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
+
+struct HistoryPane: View {
+    @EnvironmentObject var store: Store
+    @AppStorage(Key.retentionDays) private var retentionDays = 0
+    @State private var confirmClear = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Keep transcripts", selection: $retentionDays) {
+                    Text("Forever").tag(0)
+                    Text("1 day").tag(1)
+                    Text("7 days").tag(7)
+                    Text("30 days").tag(30)
+                    Text("90 days").tag(90)
+                }
+                .onChange(of: retentionDays) { store.purge(olderThanDays: $0) }
+                Text("Older transcripts are deleted automatically.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("Saved transcripts", value: "\(store.entries.count)")
+                LabeledContent("Words", value: store.totalWords.formatted())
+                HStack {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
+                    Spacer()
+                    Button("Clear all history…", role: .destructive) { confirmClear = true }
+                        .disabled(store.entries.isEmpty)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(height: 320)
+        .confirmationDialog("Delete all \(store.entries.count) transcripts?", isPresented: $confirmClear) {
+            Button("Delete all", role: .destructive) { store.clear() }
+        } message: {
+            Text("This cannot be undone.")
+        }
+    }
+}
+
+struct AboutPane: View {
+    @EnvironmentObject var ctl: Controller
+
+    var body: some View {
+        VStack(spacing: 14) {
+            AppGlyph(size: 64)
+            VStack(spacing: 2) {
+                Text("Dictate").font(.title2.weight(.semibold))
+                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Form {
+                LabeledContent("Chrome extension") {
+                    Label(ctl.connected ? "Connected" : "Offline", systemImage: ctl.connected ? "checkmark.circle.fill" : "xmark.circle")
+                        .foregroundStyle(ctl.connected ? .green : .secondary)
+                }
+                LabeledContent("Accessibility") {
+                    if ctl.axTrusted {
+                        Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    } else {
+                        Button("Grant") { ctl.requestAccessibility() }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+        }
+        .padding(.top, 20)
+        .frame(height: 340)
+    }
+}

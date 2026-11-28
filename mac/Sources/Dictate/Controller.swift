@@ -9,8 +9,6 @@ final class Controller: ObservableObject {
         case failed(String)
     }
 
-    /// Recordings stop on their own after this many seconds.
-    static let maxRecording: TimeInterval = 240
     /// A press held longer than this is push-to-talk: releasing it stops.
     static let holdThreshold: TimeInterval = 0.4
 
@@ -33,6 +31,8 @@ final class Controller: ObservableObject {
     private var autoStop: Timer?
     private var flash: PillPhase? { didSet { syncPill() } }
     private var flashToken = UUID()
+    /// Current session. Events carrying another sid are stale (for example after Esc) and ignored.
+    private var sid = ""
 
     init(store: Store) {
         self.store = store
@@ -40,6 +40,11 @@ final class Controller: ObservableObject {
     }
 
     private func boot() {
+        Prefs.applyAppearance()
+        store.purge(olderThanDays: Prefs.retentionDays)
+        Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.store.purge(olderThanDays: Prefs.retentionDays) }
+        }
         overlay = OverlayWindow(controller: self)
 
         bridge.onConnectionChange = { [weak self] up in self?.connected = up }
@@ -72,6 +77,7 @@ final class Controller: ObservableObject {
     // MARK: pill
 
     private func syncPill() {
+        guard Prefs.showPill else { pillPhase = nil; return }
         switch state {
         case .starting: pillPhase = .standby(openingTab: openingTab)
         case .recording(let since): pillPhase = .listening(since: since)
@@ -136,7 +142,8 @@ final class Controller: ObservableObject {
         overlay?.reposition()
         openingTab = false
         state = .starting
-        bridge.send(["cmd": "start"])
+        sid = UUID().uuidString
+        bridge.send(["cmd": "start", "sid": sid])
     }
 
     func stop() {
@@ -145,24 +152,33 @@ final class Controller: ObservableObject {
         autoStop?.invalidate()
         meter.stop()
         state = .transcribing
-        NSSound(named: "Pop")?.play()
-        bridge.send(["cmd": "stop"])
+        Prefs.play("Pop")
+        bridge.send(["cmd": "stop", "sid": sid])
     }
 
+    /// Esc: drop everything now. The extension discards the recording in the background,
+    /// and any late result is ignored because the session id changes.
     func cancel() {
         switch state {
         case .starting, .recording:
-            autoStop?.invalidate()
-            meter.stop()
-            state = .transcribing
-            bridge.send(["cmd": "cancel"])
-        default: break
+            bridge.send(["cmd": "cancel", "sid": sid])
+        case .transcribing:
+            break
+        default:
+            return
         }
+        sid = ""
+        autoStop?.invalidate()
+        meter.stop()
+        pendingStop = false
+        openingTab = false
+        flash = nil
+        state = .idle
     }
 
     private func fail(_ msg: String) {
         meter.stop()
-        NSSound(named: "Basso")?.play()
+        Prefs.play("Basso")
         showFlash(.error(msg), for: 3.5)
         state = .failed(msg)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
@@ -173,7 +189,10 @@ final class Controller: ObservableObject {
     // MARK: extension events
 
     private func handle(_ m: [String: Any]) {
-        switch m["event"] as? String {
+        let event = m["event"] as? String
+        if let s = m["sid"] as? String, s != sid { return }
+        if m["sid"] == nil, !["hello", "hotkey", "ping"].contains(event ?? "") { return }
+        switch event {
         case "hello":
             connected = true
         case "hotkey":
@@ -185,8 +204,8 @@ final class Controller: ObservableObject {
             meter.start()
             startedAt = Date()
             state = .recording(since: startedAt!)
-            NSSound(named: "Tink")?.play()
-            autoStop = Timer.scheduledTimer(withTimeInterval: Controller.maxRecording, repeats: false) { [weak self] _ in
+            Prefs.play("Tink")
+            autoStop = Timer.scheduledTimer(withTimeInterval: Prefs.maxRecording, repeats: false) { [weak self] _ in
                 Task { @MainActor in self?.stop() }
             }
             if pendingStop { stop() }
@@ -200,9 +219,14 @@ final class Controller: ObservableObject {
             store.add(Entry(id: UUID(), date: Date(), text: text, seconds: secs,
                             app: targetApp?.localizedName ?? "Unknown",
                             bundleID: targetApp?.bundleIdentifier))
-            showFlash(.pasted, for: 1.2)
             state = .idle
-            Paster.paste(text, into: targetApp)
+            if Prefs.autoPaste {
+                showFlash(.pasted, for: 1.2)
+                Paster.paste(text, into: targetApp, restore: Prefs.restoreClipboard)
+            } else {
+                showFlash(.copied, for: 1.2)
+                Paster.copy(text)
+            }
         case "cancelled":
             state = .idle
         case "error":

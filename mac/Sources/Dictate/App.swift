@@ -6,6 +6,7 @@ struct DictateApp: App {
     @StateObject private var ctl: Controller
 
     init() {
+        Prefs.register()
         let s = Store()
         _store = StateObject(wrappedValue: s)
         _ctl = StateObject(wrappedValue: Controller(store: s))
@@ -23,5 +24,9 @@ struct DictateApp: App {
             HistoryView().environmentObject(store)
         }
         .defaultSize(width: 720, height: 600)
+
+        Settings {
+            SettingsView().environmentObject(store).environmentObject(ctl)
+        }
     }
 }

@@ -48,11 +48,16 @@ struct PillHost: View {
 
 enum PillPhase: Equatable {
     /// Mic not live yet. Same pill as listening, greyed out, so it morphs in place.
-    case standby(openingTab: Bool), listening(since: Date), transcribing, pasted, error(String)
+    case standby(openingTab: Bool), listening(since: Date), transcribing, pasted, copied, error(String)
     var key: String {
         switch self {
-        case .standby, .listening: return "listening"
+        case .standby: return "standby"
+        case .listening: return "listening"
+        case .copied: return "copied"
         case .transcribing: return "transcribing"
+        case .copied:
+            Image(systemName: "doc.on.clipboard.fill").foregroundStyle(.green).font(.system(size: 14))
+            Text("Copied").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
         case .pasted: return "pasted"
         case .error: return "error"
         }
@@ -78,11 +83,8 @@ struct Pill: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .standby(let openingTab):
-            Circle().fill(Color.white.opacity(0.3)).frame(width: 8, height: 8)
-            StandbyBars()
-            if openingTab {
-                Text("Opening ChatGPT").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-            }
+            Text(openingTab ? "Opening ChatGPT…" : "Get ready…")
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.75))
         case .listening(let since):
             PulsingDot()
             LiveBars(levels: meter.levels)
@@ -94,6 +96,9 @@ struct Pill: View {
         case .transcribing:
             ThinkingBars()
             Text("Transcribing").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+        case .copied:
+            Image(systemName: "doc.on.clipboard.fill").foregroundStyle(.green).font(.system(size: 14))
+            Text("Copied").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
         case .pasted:
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.system(size: 15))
             Text("Pasted").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))

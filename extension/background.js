@@ -26,20 +26,22 @@ chrome.alarms.create('keepalive', { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener(connect);
 chrome.runtime.onStartup.addListener(connect);
 
+// sid ties every event to the session that asked for it, so the app can ignore stale results.
 async function onAppMessage(m) {
   if (!m.cmd) return;
-  if (m.cmd === 'stop' || m.cmd === 'cancel') send({ event: 'transcribing' });
-  const res = await run(m.cmd);
-  report(res);
+  const sid = m.sid;
+  if (m.cmd === 'stop') send({ event: 'transcribing', sid });
+  const res = await run(m.cmd, sid);
+  report(res, sid);
 }
 
-function report(res) {
+function report(res, sid) {
   if (res?.error) {
     console.warn('[dictate]', res.error, JSON.stringify(res.labels || []));
-    send({ event: 'error', message: res.error });
-  } else if (res.state === 'recording') send({ event: 'recording' });
-  else if (res.state === 'cancelled') send({ event: 'cancelled' });
-  else if (res.state === 'done') send({ event: 'done', text: res.transcript });
+    send({ event: 'error', message: res.error, sid });
+  } else if (res.state === 'recording') send({ event: 'recording', sid });
+  else if (res.state === 'cancelled') send({ event: 'cancelled', sid });
+  else if (res.state === 'done') send({ event: 'done', text: res.transcript, sid });
 }
 
 // ---------- ChatGPT tab ----------
@@ -54,12 +56,12 @@ async function rateCheck() {
   return null;
 }
 
-async function getTab() {
+async function getTab(sid) {
   const [pinned] = await chrome.tabs.query({ url: CHATGPT, pinned: true });
   const [any] = pinned ? [pinned] : await chrome.tabs.query({ url: CHATGPT });
   let tab = any;
   if (!tab) {
-    send({ event: 'opening' });
+    send({ event: 'opening', sid });
     tab = await chrome.tabs.create({ url: 'https://chatgpt.com/', pinned: true, active: false });
     await new Promise((resolve) => {
       const l = (id, info) => { if (id === tab.id && info.status === 'complete') { chrome.tabs.onUpdated.removeListener(l); resolve(); } };
@@ -82,21 +84,23 @@ async function dispatch(tabId, action) {
   }
 }
 
-async function run(action) {
-  if (busy && action === 'start') return { error: 'Busy' };
-  busy = true;
+async function run(action, sid) {
+  if (action === 'start') {
+    if (busy) return { error: 'Busy' };
+    busy = true;
+  }
   try {
     if (action === 'start') {
       const why = await rateCheck();
       if (why) return { error: why };
     }
-    const tab = await getTab();
+    const tab = await getTab(sid);
     const res = await dispatch(tab.id, action);
     return res || { error: 'No reply from ChatGPT tab' };
   } catch (e) {
     return { error: String(e.message || e) };
   } finally {
-    busy = false;
+    if (action === 'start') busy = false;
   }
 }
 
