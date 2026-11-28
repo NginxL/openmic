@@ -1,5 +1,7 @@
+if (!window.__dictateLoaded) {
+window.__dictateLoaded = true;
 const buttons = () => [...document.querySelectorAll('button')];
-const byLabel = (re) => buttons().find((b) => re.test(b.getAttribute('aria-label') || ''));
+const byLabel = (re) => buttons().find((b) => { const l = b.getAttribute('aria-label') || ''; return re.test(l) && !SEL.never.test(l); });
 const composer = () => document.querySelector(SEL.composer);
 const text = () => (composer()?.innerText || '').trim();
 const labels = () => buttons().map((b) => b.getAttribute('aria-label')).filter(Boolean);
@@ -50,3 +52,4 @@ chrome.runtime.onMessage.addListener((msg, _s, reply) => {
   (recording ? stop() : start()).then(reply);
   return true;
 });
+}

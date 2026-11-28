@@ -1,7 +1,8 @@
 // All ChatGPT DOM knowledge lives here. Fix this file when ChatGPT changes its UI.
-const SEL = {
+// Voice mode (live conversation) is a different button and must never match.
+var SEL = {
   composer: '#prompt-textarea, div.ProseMirror[contenteditable="true"]',
-  startLabel: /^start dictation$/i,
-  // Square button that ends recording and transcribes. Must never match "Send".
-  stopLabel: /(stop|submit|done|finish).*(dictation|recording)|^stop$|^done$/i,
+  startLabel: /dictat|voice input|microphone/i,
+  stopLabel: /(stop|submit|done|finish|end).*(dictat|record)|^stop$|^done$|^submit$/i,
+  never: /voice mode|send|cancel|close/i,
 };
