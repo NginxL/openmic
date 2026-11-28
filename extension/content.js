@@ -1,55 +1,75 @@
-if (!window.__dictateLoaded) {
-window.__dictateLoaded = true;
-const buttons = () => [...document.querySelectorAll('button')];
-const byLabel = (re) => buttons().find((b) => { const l = b.getAttribute('aria-label') || ''; return re.test(l) && !SEL.never.test(l); });
-const composer = () => document.querySelector(SEL.composer);
-const text = () => (composer()?.innerText || '').trim();
-const labels = () => buttons().map((b) => b.getAttribute('aria-label')).filter(Boolean);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Runs in the ChatGPT tab. Clicks the dictation buttons and reads the transcript.
+if (!window.__dictateV2) {
+  window.__dictateV2 = true;
 
-let recording = false;
-let before = '';
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Random human-like delay before each click.
+  const jitter = () => sleep(120 + Math.random() * 280);
+  const buttons = () => [...document.querySelectorAll('button')];
+  const labels = () => buttons().map((b) => b.getAttribute('aria-label')).filter(Boolean);
+  const find = (re) => buttons().find((b) => {
+    const l = b.getAttribute('aria-label') || '';
+    return re.test(l) && !SEL.never.test(l) && !b.disabled;
+  });
+  const composer = () => document.querySelector(SEL.composer);
+  const text = () => (composer()?.innerText || '').trim();
+  const isRecording = () => !!find(SEL.stopLabel);
 
-async function start() {
-  const btn = byLabel(SEL.startLabel);
-  if (!btn) return { error: 'Mic button not found', labels: labels() };
-  before = text();
-  btn.click();
-  recording = true;
-  return { state: 'recording' };
-}
+  let before = '';
 
-async function stop() {
-  const btn = byLabel(SEL.stopLabel);
-  if (!btn) return { error: 'Stop button not found', labels: labels() };
-  btn.click();
-  recording = false;
-  // Wait for the transcript to land in the composer and settle.
-  let last = '', stable = 0;
-  for (let i = 0; i < 120; i++) {
-    await sleep(250);
-    const t = text();
-    if (t && t !== before && t === last) { if (++stable >= 3) break; } else stable = 0;
-    last = t;
+  async function start() {
+    if (isRecording()) return { state: 'recording' };
+    const btn = find(SEL.startLabel);
+    if (!btn) return { error: 'Mic button not found', labels: labels() };
+    before = text();
+    await jitter();
+    btn.click();
+    for (let i = 0; i < 20; i++) {
+      await sleep(150);
+      if (isRecording()) return { state: 'recording' };
+    }
+    return { error: 'Recording did not start. Check the mic permission for chatgpt.com', labels: labels() };
   }
-  const full = text();
-  const transcript = full.startsWith(before) ? full.slice(before.length).trim() : full;
-  if (!transcript) return { error: 'No transcript appeared' };
-  clearComposer();
-  return { state: 'done', transcript };
-}
 
-function clearComposer() {
-  const c = composer();
-  if (!c) return;
-  c.focus();
-  document.execCommand('selectAll');
-  document.execCommand('delete');
-}
+  async function stop(discard) {
+    const btn = find(SEL.stopLabel);
+    if (!btn) return { error: 'Stop button not found', labels: labels() };
+    await jitter();
+    btn.click();
+    // Wait up to 45 s for the transcript to land and stop changing.
+    let last = '', stable = 0;
+    for (let i = 0; i < 180; i++) {
+      await sleep(250);
+      const t = text();
+      if (t && t !== before && t === last) { if (++stable >= 3) break; } else stable = 0;
+      last = t;
+    }
+    const full = text();
+    const transcript = full.startsWith(before) ? full.slice(before.length).trim() : full;
+    clearComposer();
+    if (discard) return { state: 'cancelled' };
+    if (!transcript) return { error: 'No transcript appeared' };
+    return { state: 'done', transcript };
+  }
 
-chrome.runtime.onMessage.addListener((msg, _s, reply) => {
-  if (msg.type !== 'toggle') return;
-  (recording ? stop() : start()).then(reply);
-  return true;
-});
+  function clearComposer() {
+    const c = composer();
+    if (!c) return;
+    c.focus();
+    document.execCommand('selectAll');
+    document.execCommand('delete');
+  }
+
+  chrome.runtime.onMessage.addListener((msg, _s, reply) => {
+    if (msg.type !== 'dictate') return;
+    const run = {
+      status: async () => ({ recording: isRecording() }),
+      start,
+      stop: () => stop(false),
+      cancel: () => stop(true),
+    }[msg.action];
+    if (!run) return;
+    run().then(reply);
+    return true;
+  });
 }

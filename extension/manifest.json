@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "chatgpt-dictate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Global hotkey drives ChatGPT voice input and copies the transcript.",
-  "permissions": ["tabs", "scripting", "offscreen", "clipboardWrite", "notifications"],
+  "permissions": ["alarms", "storage", "tabs", "scripting", "offscreen", "clipboardWrite", "notifications"],
   "action": { "default_title": "chatgpt-dictate" },
   "host_permissions": ["https://chatgpt.com/*"],
   "background": { "service_worker": "background.js" },
