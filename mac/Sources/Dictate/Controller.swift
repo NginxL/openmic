@@ -224,7 +224,8 @@ final class Controller: ObservableObject {
             meter.stop()
             state = .transcribing
         case "done":
-            let text = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let raw = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = Snippets.match(SnippetStore.shared.snippets, raw) ?? RuleStore.shared.apply(to: raw)
             let secs = startedAt.map { Date().timeIntervalSince($0) } ?? 0
             guard !text.isEmpty else { return fail("Empty transcript") }
             store.add(Entry(id: UUID(), date: Date(), text: text, seconds: secs,
