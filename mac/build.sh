@@ -23,5 +23,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSMicrophoneUsageDescription</key><string>Dictate reads your mic level to draw the live waveform. Audio is not stored.</string>
 </dict></plist>
 PLIST
-codesign --force --sign - "$APP"
-echo "built $APP"
+# Stable identity keeps Accessibility and mic permissions across rebuilds. Run make-cert.sh once.
+ID=$(security find-identity -p codesigning | awk '/"Dictate Local"/ {print $2; exit}')
+codesign --force --sign "${ID:--}" "$APP"
+[[ -z "$ID" ]] && echo "warning: ad-hoc signed, run make-cert.sh so permissions survive rebuilds"
+
+# Install to a fixed path so macOS keeps one permission entry.
+DEST="$HOME/Applications/Dictate.app"
+mkdir -p "$HOME/Applications"
+pkill -x Dictate || true
+rm -rf "$DEST"
+cp -R "$APP" "$DEST"
+echo "installed $DEST"

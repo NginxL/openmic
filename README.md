@@ -7,13 +7,12 @@ Free push-to-talk dictation on Mac. A menu bar app owns the hotkey, a Chrome ext
 - `mac/`: Swift menu bar app. Hotkey, paste, history, stats. Talks to the extension over a WebSocket on `127.0.0.1:47321` that only accepts `chrome-extension://` origins.
 
 ## Setup
-1. Build the app: `mac/build.sh`, then open `mac/build/Dictate.app`.
+1. Run `mac/make-cert.sh` once, then `mac/build.sh`. The app installs to `~/Applications/Dictate.app`.
 2. Grant Accessibility access when asked (System Settings, Privacy & Security, Accessibility). The app needs it for the hotkey and for pasting.
 3. In `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick `extension/`. After a code change, click the reload icon on its card.
 4. Open `https://chatgpt.com`, log in, pin the tab, click the mic once and choose "Always allow".
 5. The menu bar icon changes from `mic.slash` to `mic` once the extension connects.
 
-Rebuilding changes the app's ad-hoc signature, so macOS may drop the Accessibility permission. Remove Dictate from the Accessibility list and add it again.
 
 ## Use
 - Tap Right Option to start, tap again to stop.
