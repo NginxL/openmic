@@ -333,7 +333,7 @@ struct HistoryView: View {
     /// Show only transcripts dictated into this app. nil shows all.
     @State private var app: String?
 
-    static let wide: CGFloat = 1100
+    static let wide: CGFloat = 1400
 
     private var filtered: [Entry] {
         store.entries.filter { e in
@@ -353,72 +353,71 @@ struct HistoryView: View {
         }
     }
 
+    @AppStorage(Key.appearance) private var appearance = "system"
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
+        // One stacked layout at every size. Wide windows show transcripts in two columns.
         GeometryReader { geo in
-            if geo.size.width >= Self.wide {
-                HStack(spacing: 0) {
-                    ScrollView {
-                        VStack(spacing: 14) {
-                            StatTiles(columns: 2)
-                            WeekTile()
-                            AppsTile(selection: $app)
-                        }
-                        .padding(20)
-                    }
-                    .frame(width: 400)
-                    Divider()
-                    transcripts(showFilter: false)
-                }
-            } else {
-                transcripts(showFilter: true)
-            }
+            transcripts(columns: geo.size.width >= Self.wide ? 2 : 1)
         }
         .background(.background)
         .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
-        .toolbar {
-            ToolbarItem {
-                Button { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) } label: {
-                    Label("Show in Finder", systemImage: "folder")
-                }
-                .help("Show history.json in Finder")
-            }
-            ToolbarItem {
-                SettingsLink { Label("Settings", systemImage: "gearshape") }
-                    .help("Settings")
-                    .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
-            }
-        }
+        .toolbar { toolbar }
         .navigationTitle("Dictate")
         .frame(minWidth: 720, minHeight: 560)
     }
 
-    /// The transcript column. In the narrow layout the stats and an app filter row sit on top.
-    private func transcripts(showFilter: Bool) -> some View {
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem {
+            Button {
+                appearance = scheme == .dark ? "light" : "dark"
+                Prefs.applyAppearance()
+            } label: {
+                Label("Appearance", systemImage: scheme == .dark ? "sun.max" : "moon")
+            }
+            .help(scheme == .dark ? "Switch to light mode" : "Switch to dark mode")
+        }
+        .separate()
+        ToolbarItem {
+            Button { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) } label: {
+                Label("Show in Finder", systemImage: "folder")
+            }
+            .help("Show history.json in Finder")
+        }
+        .separate()
+        ToolbarItem {
+            SettingsLink { Label("Settings", systemImage: "gearshape") }
+                .help("Settings")
+                .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
+        }
+        .separate()
+    }
+
+    /// Stats on top, the app filter, then transcripts grouped by day.
+    private func transcripts(columns: Int) -> some View {
         // ScrollView with a lazy stack, not List: expanding a long row re-lays out only that row.
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                if showFilter {
-                    if query.isEmpty && app == nil {
-                        VStack(spacing: 14) {
-                            StatTiles(columns: 4)
-                            HStack(alignment: .top, spacing: 14) {
-                                WeekTile().frame(maxWidth: .infinity)
-                                AppsTile(selection: $app, limit: 5).frame(width: 280)
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
+                if query.isEmpty && app == nil {
+                    VStack(spacing: 14) {
+                        StatTiles(columns: 4)
+                        HStack(alignment: .top, spacing: 14) {
+                            WeekTile().frame(maxWidth: .infinity)
+                            AppsTile(selection: $app, limit: 5).frame(width: columns > 1 ? 420 : 280)
                         }
-                        .padding(.bottom, 24)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    AppFilterBar(selection: $app).padding(.bottom, 12)
-                } else if let app {
-                    AppFilterBar(selection: $app, only: app).padding(.bottom, 12)
+                    .padding(.bottom, 24)
                 }
+                AppFilterBar(selection: $app).padding(.bottom, 12)
                 if filtered.isEmpty {
                     emptyState
                 } else {
                     ForEach(sections, id: \.title) { section in
                         Section {
-                            VStack(spacing: 10) {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns),
+                                      alignment: .leading, spacing: 12) {
                                 ForEach(section.entries) { HistoryRow(entry: $0) }
                             }
                             .padding(.bottom, 24)
@@ -615,6 +614,17 @@ struct AppFilterBar: View {
     }
 }
 
+private extension ToolbarContent {
+    /// Own glass capsule per toolbar button on macOS 26, instead of one shared group.
+    @ToolbarContentBuilder func separate() -> some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
 private extension View {
     func tile() -> some View {
         background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.primary.opacity(0.05)))
@@ -680,6 +690,7 @@ struct HistoryRow: View {
             }
         }
         .padding(16)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.primary.opacity(hover ? 0.07 : 0.04)))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
