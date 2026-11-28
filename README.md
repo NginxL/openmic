@@ -128,7 +128,7 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Play sounds | On, Off | On |
 | Show floating pill | On, Off | On |
 | Paste into the active app | On, Off (copy only) | On |
-| Restore clipboard after pasting | On, Off | Off |
+| Restore clipboard after pasting | On, Off | On |
 | Keep transcripts | Forever, 1, 7, 30, 90 days | Forever |
 
 ## Privacy
