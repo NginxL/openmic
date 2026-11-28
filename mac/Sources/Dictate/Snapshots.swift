@@ -33,6 +33,7 @@ enum Snapshots {
         shot("panel-recording", width: 360) { PanelView() }
         ctl.state = .idle
         shot("history", width: 1000, height: 800, radius: 10) { HistoryView() }
+        shot("history-wide", width: 1800, height: 1050, radius: 10) { HistoryView() }
         shot("settings-general", width: 500, height: 640, radius: 10) { GeneralPane() }
 
         let phases: [(String, PillPhase)] = [
