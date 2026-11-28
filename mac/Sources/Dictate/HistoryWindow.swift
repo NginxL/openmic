@@ -6,6 +6,7 @@ import SwiftUI
 @MainActor
 final class HistoryWindow: NSObject, NSWindowDelegate {
     static let shared = HistoryWindow()
+    static let width: CGFloat = 1000
     var store: Store?
     private var window: NSWindow?
 
@@ -17,7 +18,11 @@ final class HistoryWindow: NSObject, NSWindowDelegate {
             let w = NSWindow(contentViewController: host)
             w.title = "Dictate"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            w.setContentSize(NSSize(width: 960, height: 760))
+            w.setContentSize(NSSize(width: HistoryWindow.width, height: 800))
+            // Fixed width like System Settings: only the height changes, and no full screen yet.
+            w.contentMinSize = NSSize(width: HistoryWindow.width, height: 560)
+            w.contentMaxSize = NSSize(width: HistoryWindow.width, height: .greatestFiniteMagnitude)
+            w.collectionBehavior.insert(.fullScreenNone)
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.center()
