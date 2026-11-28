@@ -28,13 +28,14 @@ if (!window.__dictateV2) {
     });
   }
 
-  // Resolves once the composer has not changed for ms.
-  function quiet(ms) {
+  // Resolves once the composer text has not changed for ms, or after capMs at most.
+  function quiet(ms, capMs) {
     return new Promise((resolve) => {
-      const target = composer()?.closest('form') || document.body;
+      const target = composer() || document.body;
       let timer = setTimeout(finish, ms);
+      const cap = setTimeout(finish, capMs);
       const obs = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(finish, ms); });
-      function finish() { obs.disconnect(); resolve(); }
+      function finish() { obs.disconnect(); clearTimeout(timer); clearTimeout(cap); resolve(); }
       obs.observe(target, { subtree: true, childList: true, characterData: true });
     });
   }
@@ -63,8 +64,10 @@ if (!window.__dictateV2) {
     if (!(await until(() => text() !== before || (!isRecording() && find(SEL.startLabel)), 300e3))) {
       return { error: 'ChatGPT did not finish transcribing' };
     }
-    // Let the text settle. If the mic is back with no text, give it a moment before calling it empty.
-    await quiet(text() === before ? 1500 : 400);
+    // Mic back with no text means nothing was said: ChatGPT resets at once, so only allow 300 ms
+    // in case the text lands in the same instant. Otherwise let the text settle, 1 s at most.
+    if (text() === before) await until(() => text() !== before, 300);
+    else await quiet(300, 1000);
     const full = text();
     const transcript = full.startsWith(before) ? full.slice(before.length).trim() : full;
     clearComposer();
