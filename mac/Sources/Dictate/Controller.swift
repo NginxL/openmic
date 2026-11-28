@@ -158,7 +158,7 @@ final class Controller: ObservableObject {
         switch state {
         case .idle, .failed: startedByThisPress = false; start()
         case .starting, .recording: stop()
-        case .transcribing: break
+        case .transcribing: cancel(force: true)
         }
     }
 
@@ -232,12 +232,13 @@ final class Controller: ObservableObject {
 
     /// Esc: drop everything now. The extension discards the recording in the background,
     /// and any late result is ignored because the session id changes.
-    func cancel() {
+    /// `force` cancels while transcribing even when the Esc setting is off (the panel button).
+    func cancel(force: Bool = false) {
         switch state {
         case .starting, .recording:
             bridge.send(["cmd": "cancel", "sid": sid])
         case .transcribing:
-            guard Prefs.escDuringTranscribing else { return }
+            guard force || Prefs.escDuringTranscribing else { return }
         default:
             return
         }
@@ -290,11 +291,18 @@ final class Controller: ObservableObject {
         case "transcribing":
             meter.stop()
             state = .transcribing
+            // Never stay stuck: the extension gives up after 45 s, so 60 s means it was lost.
+            let waiting = sid
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
+                guard let self, self.state == .transcribing, self.sid == waiting else { return }
+                self.sid = ""
+                self.fail("No transcript from ChatGPT")
+            }
         case "done":
             let raw = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let text = RuleStore.shared.apply(to: raw)
             let secs = startedAt.map { Date().timeIntervalSince($0) } ?? 0
-            guard !text.isEmpty else { return fail("Empty transcript") }
+            guard !text.isEmpty else { return fail("No speech detected") }
             store.add(Entry(id: UUID(), date: Date(), text: text, seconds: secs,
                             app: targetApp?.localizedName ?? "Unknown",
                             bundleID: targetApp?.bundleIdentifier))

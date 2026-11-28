@@ -186,14 +186,15 @@ struct RecordButton: View {
             ZStack {
                 Circle().fill(active ? AnyShapeStyle(Color.red) : AnyShapeStyle(Brand.gradient))
                     .shadow(color: (active ? Color.red : Brand.violet).opacity(0.4), radius: hover ? 8 : 4, y: 2)
-                Image(systemName: active ? "stop.fill" : "mic.fill")
+                Image(systemName: ctl.state == .transcribing ? "xmark" : active ? "stop.fill" : "mic.fill")
                     .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
             }
             .frame(width: 46, height: 46)
             .scaleEffect(hover ? 1.05 : 1)
         }
         .buttonStyle(.plain)
-        .disabled(ctl.state == .transcribing || !ctl.connected)
+        .help(ctl.state == .transcribing ? "Cancel" : "")
+        .disabled(!ctl.connected && ctl.state != .transcribing)
         .opacity(ctl.connected ? 1 : 0.4)
         .onHover { hover = $0 }
         .animation(.easeOut(duration: 0.15), value: hover)

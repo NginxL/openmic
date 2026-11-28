@@ -16,6 +16,7 @@ if (!window.__dictateV2) {
   const isRecording = () => !!find(SEL.stopLabel);
 
   let before = '';
+  let startedAt = 0;
 
   async function start() {
     if (isRecording()) return { state: 'recording' };
@@ -24,6 +25,7 @@ if (!window.__dictateV2) {
     before = text();
     await jitter();
     btn.click();
+    startedAt = Date.now();
     for (let i = 0; i < 20; i++) {
       await sleep(150);
       if (isRecording()) return { state: 'recording' };
@@ -36,19 +38,24 @@ if (!window.__dictateV2) {
     if (!btn) return { error: 'Stop button not found', labels: labels() };
     await jitter();
     btn.click();
-    // Wait up to 45 s for the transcript to land and stop changing.
+    // Wait up to 45 s for the transcript to land and stop changing. If nothing was said, ChatGPT
+    // leaves the composer empty: give up after a quiet period that grows with the recording length.
+    const spoken = (Date.now() - startedAt) / 1000;
+    const quietMs = Math.min(45, 6 + spoken * 0.15) * 1000;
+    const clicked = Date.now();
     let last = '', stable = 0;
     for (let i = 0; i < 180; i++) {
       await sleep(250);
       const t = text();
       if (t && t !== before && t === last) { if (++stable >= 3) break; } else stable = 0;
       last = t;
+      if (t === before && !isRecording() && Date.now() - clicked > quietMs) break;
     }
     const full = text();
     const transcript = full.startsWith(before) ? full.slice(before.length).trim() : full;
     clearComposer();
     if (discard) return { state: 'cancelled' };
-    if (!transcript) return { error: 'No transcript appeared' };
+    if (!transcript) return { error: 'No speech detected' };
     return { state: 'done', transcript };
   }
 
