@@ -2,6 +2,22 @@ import AppKit
 
 /// Puts text on the clipboard and pastes it into the app that was in front when recording began.
 enum Paster {
+    /// The last app other than Dictate that was in front. Menu bar and History clicks paste here.
+    @MainActor static private(set) var lastExternalApp: NSRunningApplication?
+    private static var observer: Any?
+
+    @MainActor static func trackFrontmostApp() {
+        let mine = Bundle.main.bundleIdentifier
+        if let f = NSWorkspace.shared.frontmostApplication, f.bundleIdentifier != mine { lastExternalApp = f }
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { n in
+            guard let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier != mine else { return }
+            MainActor.assumeIsolated { lastExternalApp = app }
+        }
+    }
+
     static func paste(_ text: String, into app: NSRunningApplication?, restore: Bool) {
         let pb = NSPasteboard.general
         let previous = pb.string(forType: .string)

@@ -112,6 +112,7 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Tap the dictation key | Start recording. Tap again to stop and paste. |
 | Hold the dictation key | Talk while holding. Release to stop and paste. |
 | Esc while recording | Cancel. Nothing is pasted. |
+| Shift + dictation key | Paste the last transcript again. |
 | Dictation key with another key | Treated as typing, so the recording is cancelled. |
 | Click the menu bar waveform | Status, stats, recent transcripts. |
 | Click the app icon | Open History. |
