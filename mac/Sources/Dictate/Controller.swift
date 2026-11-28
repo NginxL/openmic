@@ -73,7 +73,7 @@ final class Controller: ObservableObject {
 
     private func syncPill() {
         switch state {
-        case .starting: pillPhase = .connecting(openingTab ? "Opening ChatGPT" : "Connecting")
+        case .starting: pillPhase = .standby(openingTab: openingTab)
         case .recording(let since): pillPhase = .listening(since: since)
         case .transcribing: pillPhase = .transcribing
         case .idle, .failed: pillPhase = flash

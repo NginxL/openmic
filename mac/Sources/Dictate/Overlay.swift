@@ -47,11 +47,11 @@ struct PillHost: View {
 }
 
 enum PillPhase: Equatable {
-    case connecting(String), listening(since: Date), transcribing, pasted, error(String)
+    /// Mic not live yet. Same pill as listening, greyed out, so it morphs in place.
+    case standby(openingTab: Bool), listening(since: Date), transcribing, pasted, error(String)
     var key: String {
         switch self {
-        case .connecting: return "connecting"
-        case .listening: return "listening"
+        case .standby, .listening: return "listening"
         case .transcribing: return "transcribing"
         case .pasted: return "pasted"
         case .error: return "error"
@@ -77,9 +77,12 @@ struct Pill: View {
 
     @ViewBuilder private var content: some View {
         switch phase {
-        case .connecting(let label):
-            ProgressView().controlSize(.small).tint(.white)
-            Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+        case .standby(let openingTab):
+            Circle().fill(Color.white.opacity(0.3)).frame(width: 8, height: 8)
+            StandbyBars()
+            if openingTab {
+                Text("Opening ChatGPT").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+            }
         case .listening(let since):
             PulsingDot()
             LiveBars(levels: meter.levels)
@@ -127,6 +130,21 @@ struct LiveBars: View {
         }
         .frame(height: height)
         .animation(.easeOut(duration: 0.12), value: levels)
+    }
+}
+
+/// Flat grey bars with a slow breathing glow while the mic gets ready.
+struct StandbyBars: View {
+    var body: some View {
+        TimelineView(.animation) { ctx in
+            let a = 0.25 + 0.15 * sin(ctx.date.timeIntervalSinceReferenceDate * 3)
+            HStack(spacing: 2.5) {
+                ForEach(0..<AudioMeter.barCount, id: \.self) { _ in
+                    Capsule().fill(Color.white.opacity(a)).frame(width: 3, height: 3)
+                }
+            }
+            .frame(height: 22)
+        }
     }
 }
 

@@ -119,11 +119,9 @@ struct HeroCard: View {
             }
             .font(.caption)
         case .starting:
-            Text(ctl.openingTab ? "Opening ChatGPT" : "Connecting").font(.system(size: 15, weight: .semibold))
-            HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
-                Text(ctl.openingTab ? "Loading a fresh tab, a few seconds" : "Starting the mic").font(.caption).foregroundStyle(.secondary)
-            }
+            Text("Get ready").font(.system(size: 15, weight: .semibold))
+            Text(ctl.openingTab ? "Opening ChatGPT, a few seconds" : "Speak after the chime")
+                .font(.caption).foregroundStyle(.secondary)
         case .recording:
             HStack(spacing: 8) {
                 PulsingDot()
