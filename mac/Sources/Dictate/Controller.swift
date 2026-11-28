@@ -31,7 +31,8 @@ final class Controller: ObservableObject {
     /// A press held longer than this is push-to-talk: releasing it stops.
     static let holdThreshold: TimeInterval = 0.4
 
-    @Published var state: State = .idle { didSet { syncPill() } }
+    @Published var state: State = .idle { didSet { syncPill(); stateChangedAt = Date() } }
+    private var stateChangedAt = Date()
     @Published var connected = false { didSet { if connected { checkHealth() } else { health = nil } } }
     /// Last health report from the extension. nil until the first reply.
     @Published private(set) var health: Health?
@@ -80,6 +81,10 @@ final class Controller: ObservableObject {
         hotkey.onRepaste = { [weak self] in self?.repasteLast() }
         Paster.trackFrontmostApp()
         hotkey.start()
+        // Read-only check of the ChatGPT tab, so a recording this app lost track of is found again.
+        Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkHealth() }
+        }
 
         if !axTrusted { requestAccessibility() }
         // Pick up the permission once granted, without a relaunch.
@@ -154,6 +159,33 @@ final class Controller: ObservableObject {
         case .idle, .failed: startedByThisPress = false; start()
         case .starting, .recording: stop()
         case .transcribing: break
+        }
+    }
+
+    /// Fixes a mismatch between this app and the ChatGPT tab, for example after a password prompt
+    /// interrupted a recording. Waits 8 seconds after any state change so normal transitions settle.
+    private func reconcile(tabRecording: Bool?, ready: Bool) {
+        guard ready, let tabRecording, Date().timeIntervalSince(stateChangedAt) > 8 else { return }
+        switch state {
+        case .idle, .failed where tabRecording:
+            // ChatGPT is still recording. Take it over so the next key press stops it and pastes.
+            guard tabRecording else { return }
+            sid = UUID().uuidString
+            targetApp = Paster.lastExternalApp
+            pendingStop = false
+            flash = nil
+            startedAt = Date()
+            meter.start()
+            state = .recording(since: startedAt!)
+            autoStop?.invalidate()
+            autoStop = Timer.scheduledTimer(withTimeInterval: Prefs.maxRecording, repeats: false) { [weak self] _ in
+                Task { @MainActor in self?.stop() }
+            }
+        case .recording where !tabRecording:
+            autoStop?.invalidate()
+            fail("Recording stopped in ChatGPT")
+        default:
+            break
         }
     }
 
@@ -242,6 +274,7 @@ final class Controller: ObservableObject {
         case "health":
             health = Health(tab: m["tab"] as? Bool ?? false, ready: m["ready"] as? Bool ?? false,
                             loggedIn: m["loggedIn"] as? Bool ?? false, mic: m["mic"] as? Bool ?? false)
+            reconcile(tabRecording: m["recording"] as? Bool, ready: m["ready"] as? Bool ?? false)
         case "opening":
             openingTab = true
         case "recording":
@@ -259,7 +292,7 @@ final class Controller: ObservableObject {
             state = .transcribing
         case "done":
             let raw = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let text = RuleStore.shared.apply(to: Snippets.apply(SnippetStore.shared.snippets, to: raw))
+            let text = RuleStore.shared.apply(to: raw)
             let secs = startedAt.map { Date().timeIntervalSince($0) } ?? 0
             guard !text.isEmpty else { return fail("Empty transcript") }
             store.add(Entry(id: UUID(), date: Date(), text: text, seconds: secs,

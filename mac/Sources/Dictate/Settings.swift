@@ -163,48 +163,38 @@ struct GeneralPane: View {
 
 struct DictionaryPane: View {
     @ObservedObject private var store = RuleStore.shared
-    @ObservedObject private var snippets = SnippetStore.shared
 
     var body: some View {
         Form {
             Section {
                 ForEach($store.rules) { $rule in
-                    HStack {
-                        TextField("Heard", text: $rule.from).labelsHidden()
-                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                        TextField("Replace with", text: $rule.to).labelsHidden()
-                        Toggle("Whole word", isOn: $rule.wholeWord).toggleStyle(.checkbox)
-                            .help("Match only whole words.")
+                    HStack(alignment: .top) {
+                        TextField("When I say", text: $rule.from).labelsHidden().frame(width: 150)
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary).padding(.top, 3)
+                        TextField("Type", text: $rule.to, axis: .vertical).labelsHidden().lineLimit(1...4)
                         Button {
                             store.rules.removeAll { $0.id == rule.id }
                         } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.borderless).padding(.top, 3)
                     }
                 }
-                Button("Add rule") { store.rules.append(Rule(from: "", to: "")) }
+                Button("Add") { store.rules.append(Rule(from: "", to: "")) }
+            } header: {
+                HStack {
+                    Text("When I say").frame(width: 150, alignment: .leading)
+                    Text("Type")
+                }
             } footer: {
-                Text("Rules run in order on every transcript, before pasting and saving. Matching ignores case.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Snippets") {
-                ForEach($snippets.snippets) { $sn in
-                    HStack(alignment: .top) {
-                        TextField("Say", text: $sn.trigger).labelsHidden().frame(width: 120)
-                        Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                        TextField("Paste", text: $sn.text, axis: .vertical).labelsHidden().lineLimit(1...4)
-                        Button {
-                            snippets.snippets.removeAll { $0.id == sn.id }
-                        } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless)
-                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Fix words ChatGPT gets wrong: \"claude mem\" → \"claude-mem\".")
+                    Text("Add shortcuts for text you type often: \"my email\" → your address.")
+                    Text("Phrases match whole words, ignoring case, anywhere in a transcript. Say only the phrase to type just the replacement.")
                 }
-                Button("Add snippet") { snippets.snippets.append(Snippet(trigger: "", text: "")) }
-                Text("Say the trigger, for example \"my email\", alone or inside a sentence, and the saved text replaces it.")
-                    .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        .frame(height: 420)
+        .frame(height: 440)
     }
 }
 
