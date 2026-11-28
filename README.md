@@ -1,43 +1,164 @@
-# chatgpt-dictate
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="Dictate icon">
+</p>
 
-Free push-to-talk dictation on Mac. A menu bar app owns the hotkey, a Chrome extension drives ChatGPT's voice input in a pinned background tab, and the transcript is pasted where you were typing. Every transcript is saved to a history with stats.
+<h1 align="center">chatgpt-dictate</h1>
 
-## Parts
-- `extension/`: Chrome extension. Clicks ChatGPT's dictation buttons and reads the transcript. `selectors.js` holds all ChatGPT UI knowledge.
-- `mac/`: Swift menu bar app. Hotkey, paste, history, stats. Talks to the extension over a WebSocket on `127.0.0.1:47321` that only accepts `chrome-extension://` origins.
+<p align="center">
+  Free push-to-talk dictation for macOS, powered by the voice input in your own ChatGPT account.
+</p>
 
-## Setup
-On any Mac with Xcode Command Line Tools:
+<p align="center">
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-black">
+  <img alt="Swift 5.10+" src="https://img.shields.io/badge/Swift-5.10%2B-orange">
+  <img alt="Chrome MV3" src="https://img.shields.io/badge/Chrome-MV3-blue">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green">
+  <img alt="Status pre-release" src="https://img.shields.io/badge/status-pre--release-yellow">
+</p>
 
+---
+
+Press one key in any app and speak. Press it again, and the transcript is typed where your cursor is. Transcription runs through the dictation button in ChatGPT's web app, in a pinned background tab of your own logged-in Chrome. No API key, no subscription and no audio stored by this app.
+
+> [!IMPORTANT]
+> This is an unofficial personal project. It is not affiliated with or endorsed by OpenAI. It automates the ChatGPT web interface for one user at human pace, which may conflict with OpenAI's terms of use. Use it at your own risk.
+
+## Features
+
+- **One key.** Tap Right Option to start and stop, or hold it to talk. Esc cancels. Right Command or Fn work too.
+- **Pastes for you.** The transcript goes into the app you were using when you started.
+- **Floating status pill.** A live mic waveform while recording, a wave while ChatGPT transcribes, then "Pasted".
+- **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps.
+- **Settings.** Appearance, launch at login, hotkey, auto-stop length, sounds, paste or copy only, clipboard restore and history retention.
+- **Rate limits.** One tab, randomized click timing, at least 3 seconds between dictations and at most 60 per hour.
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    participant You
+    participant App as Dictate.app (menu bar)
+    participant Ext as Chrome extension
+    participant Tab as ChatGPT tab (pinned)
+    You->>App: Tap Right Option
+    App->>Ext: start (WebSocket, 127.0.0.1:47321)
+    Ext->>Tab: click "Start dictation"
+    Tab-->>App: recording
+    You->>App: Tap Right Option again
+    App->>Ext: stop
+    Ext->>Tab: click stop, wait for transcript
+    Tab-->>Ext: text in composer
+    Ext-->>App: transcript (composer cleared)
+    App->>You: paste into the active app, save to history
 ```
-git clone <this repo> && cd chatgpt-dictate && ./install.sh
+
+The menu bar app owns the hotkey, the pill, pasting and history. The extension is the only part that knows ChatGPT's page. All selectors live in [`extension/selectors.js`](extension/selectors.js). The WebSocket only listens on loopback and only accepts `chrome-extension://` origins.
+
+## Requirements
+
+- macOS 14 Sonoma or later. Developed on Apple Silicon.
+- Xcode Command Line Tools: `xcode-select --install`.
+- Google Chrome, or another Chromium browser that supports Manifest V3 extensions.
+- A ChatGPT account with voice dictation in the web app. Free accounts work.
+
+## Install
+
+```sh
+git clone https://github.com/qaziabubakar/chatgpt-dictate.git
+cd chatgpt-dictate
+./install.sh
 ```
 
-The script creates a local signing identity, builds the app into `~/Applications/Dictate.app`, launches it and prints the Chrome steps:
-1. In `chrome://extensions`, turn on Developer mode, click "Load unpacked" and pick `extension/`.
-2. Open `https://chatgpt.com`, log in, pin the tab, click the mic once and choose "Always allow".
-3. Grant Accessibility when macOS asks.
+`install.sh` does the following:
+1. Creates a self-signed code signing identity named "Dictate Local" in your login keychain. With it, macOS keeps the app's permissions across rebuilds.
+2. Builds the app and installs it to `~/Applications/Dictate.app`.
+3. Launches the app.
 
-After a code change, run `mac/build.sh` and click the reload icon on the extension card.
+Then finish in Chrome:
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension/` folder.
+2. Open [chatgpt.com](https://chatgpt.com), log in, pin the tab, click the mic once and choose **Always allow**.
+3. Grant **Accessibility** access when macOS asks. Dictate needs it to read the hotkey and to paste.
 
-## Use
-- Tap the dictation key (Right Option by default, change it in Settings) to start, tap again to stop.
-- Hold it to talk, release to stop.
-- Esc cancels at once: nothing is pasted and the recording is discarded.
-- Right Option with another key (typing a special character) cancels.
-- The Chrome shortcut (Cmd+Shift+1) still works and routes through the app when it runs. Without the app, it copies the transcript to the clipboard.
+The menu bar waveform loses its warning badge once the extension connects.
 
-## Block prevention
-- One pinned tab, reused. It is never reloaded and Memory Saver cannot unload it.
-- Random 120 to 400 ms delay before each click.
-- At least 3 s between dictations and at most 60 per hour (`LIMITS` in `extension/background.js`).
-- One request at a time. Recordings stop after 4 minutes.
+## Usage
+
+| Action | Result |
+|---|---|
+| Tap the dictation key | Start recording. Tap again to stop and paste. |
+| Hold the dictation key | Talk while holding. Release to stop and paste. |
+| Esc while recording | Cancel. Nothing is pasted. |
+| Dictation key with another key | Treated as typing, so the recording is cancelled. |
+| Click the menu bar waveform | Status, stats, recent transcripts. |
+| Click the app icon | Open History. |
+
+`⌘⇧1` in Chrome also toggles dictation. Without the app running, it copies the transcript to the clipboard.
 
 ## Settings
-Appearance, launch at login, dictation key (Right Option, Right Command, Fn), auto-stop length, sounds, floating pill, paste or copy only, restore clipboard, history retention (forever, 1, 7, 30, 90 days) and clear history.
 
-## Data
-History: `~/Library/Application Support/chatgpt-dictate/history.json`.
+| Setting | Options | Default |
+|---|---|---|
+| Appearance | System, Light, Dark | System |
+| Launch at login | On, Off | Off |
+| Dictation key | Right Option, Right Command, Fn | Right Option |
+| Stop automatically after | 1, 2, 4, 8 minutes | 4 minutes |
+| Esc also cancels while transcribing | On, Off | Off |
+| Play sounds | On, Off | On |
+| Show floating pill | On, Off | On |
+| Paste into the active app | On, Off (copy only) | On |
+| Restore clipboard after pasting | On, Off | Off |
+| Keep transcripts | Forever, 1, 7, 30, 90 days | Forever |
 
-## When it breaks
-ChatGPT UI changes break `extension/selectors.js`. Errors show in the menu bar panel. The extension's service worker console lists every button label on the page.
+## Privacy
+
+- Audio goes to ChatGPT, exactly as when you click the mic yourself.
+- Dictate reads the mic level only to draw the waveform. It never records or stores audio.
+- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` and never leave your Mac.
+- No analytics and no network calls besides the local WebSocket.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. |
+| Hotkey does nothing | Grant Accessibility in System Settings › Privacy & Security › Accessibility. If an old Dictate entry exists, remove it and add `~/Applications/Dictate.app`. |
+| "Mic button not found" | ChatGPT changed its page. The extension's service worker console lists every button label. Update [`extension/selectors.js`](extension/selectors.js). |
+| Text is not pasted | Check Accessibility, and check that the cursor was in a text field when you started. The transcript is also on the clipboard and in History. |
+| Fn opens the emoji picker | Set System Settings › Keyboard › "Press 🌐 key to" to "Do Nothing". |
+
+## Project layout
+
+```
+extension/        Chrome extension (Manifest V3)
+  selectors.js    every ChatGPT selector, edit this when the UI changes
+  content.js      clicks dictation buttons, reads the transcript
+  background.js   WebSocket client, tab management, rate limits
+mac/              Swift menu bar app (SwiftUI + AppKit)
+  Sources/Dictate Controller, Bridge, Hotkey, Overlay, Store, Views, Settings
+  build.sh        build, sign and install to ~/Applications
+  make-cert.sh    one-time local signing identity
+install.sh        first-time setup
+```
+
+## Development
+
+```sh
+mac/build.sh          # rebuild, reinstall and relaunch the app
+```
+
+After editing the extension, click the reload icon on its card in `chrome://extensions` and reload the ChatGPT tab.
+
+## Roadmap
+
+- Notarized builds, so no local build step is needed.
+- Optional local Whisper engine as a fallback when ChatGPT is unavailable.
+- Text cleanup pass for filler words.
+- Keyboard shortcut recorder for any key.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

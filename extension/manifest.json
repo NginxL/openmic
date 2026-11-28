@@ -2,16 +2,52 @@
   "manifest_version": 3,
   "name": "chatgpt-dictate",
   "version": "0.3.0",
-  "description": "Global hotkey drives ChatGPT voice input and copies the transcript.",
-  "permissions": ["alarms", "storage", "tabs", "scripting", "offscreen", "clipboardWrite", "notifications"],
-  "action": { "default_title": "chatgpt-dictate" },
-  "host_permissions": ["https://chatgpt.com/*"],
-  "background": { "service_worker": "background.js" },
-  "content_scripts": [{ "matches": ["https://chatgpt.com/*"], "js": ["selectors.js", "content.js"] }],
+  "description": "Push-to-talk dictation on Mac through ChatGPT's voice input. Pairs with the Dictate menu bar app.",
+  "permissions": [
+    "alarms",
+    "storage",
+    "tabs",
+    "scripting",
+    "offscreen",
+    "clipboardWrite",
+    "notifications"
+  ],
+  "action": {
+    "default_title": "chatgpt-dictate",
+    "default_icon": {
+      "16": "icon-16.png",
+      "48": "icon-48.png"
+    }
+  },
+  "host_permissions": [
+    "https://chatgpt.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*"
+      ],
+      "js": [
+        "selectors.js",
+        "content.js"
+      ]
+    }
+  ],
   "commands": {
     "toggle-dictation": {
-      "suggested_key": { "default": "Ctrl+Shift+1", "mac": "Command+Shift+1" },
+      "suggested_key": {
+        "default": "Ctrl+Shift+1",
+        "mac": "Command+Shift+1"
+      },
       "description": "Start or stop dictation"
     }
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
   }
 }

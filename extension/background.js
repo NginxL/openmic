@@ -128,5 +128,5 @@ async function copy(text) {
 }
 
 function notify(title, message) {
-  chrome.notifications.create({ type: 'basic', iconUrl: 'icon.png', title, message: String(message).slice(0, 200) });
+  chrome.notifications.create({ type: 'basic', iconUrl: 'icon-128.png', title, message: String(message).slice(0, 200) });
 }

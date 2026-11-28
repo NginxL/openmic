@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.3.0] - 2026-11-29
+First public pre-release.
+
+### Added
+- Menu bar app with one-key dictation: tap to toggle, hold to talk, Esc to cancel.
+- Chrome extension that drives ChatGPT voice input in a pinned background tab.
+- Local WebSocket bridge that accepts only extension origins.
+- Auto-paste into the app that was in front, with optional clipboard restore.
+- Floating status pill with a live mic waveform.
+- History window with search, day groups, copy, delete and stats.
+- Settings: appearance, launch at login, hotkey, auto-stop, sounds, pill, paste mode, retention, clear history.
+- Rate limits: click jitter, minimum gap, hourly cap, single tab.
+- `install.sh` for one-command setup with a stable local signing identity.
+
+[0.3.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.0
