@@ -122,7 +122,7 @@ struct GeneralPane: View {
                 Picker("Dictation key", selection: $hotkey) {
                     ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
                 }
-                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels.")
+                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
                     .font(.caption).foregroundStyle(.secondary)
                 if hotkey == HotkeyChoice.fn.rawValue {
                     Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")

@@ -37,6 +37,8 @@ struct PanelView: View {
                 }
             }
             Spacer()
+            IconButton(symbol: "arrow.uturn.backward", help: "Paste last transcript (Shift + dictation key)") { ctl.repasteLast() }
+                .disabled(store.entries.isEmpty)
             IconButton(symbol: "clock.arrow.circlepath", help: "History") { openHistory() }
             SettingsLink {
                 Image(systemName: "gearshape").font(.system(size: 13, weight: .medium))

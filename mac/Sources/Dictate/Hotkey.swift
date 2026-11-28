@@ -9,9 +9,12 @@ final class Hotkey {
     /// Another key was pressed while Right Option was held (typing a special character).
     var onChord: (() -> Void)?
     var onEscape: (() -> Void)?
+    /// Shift was held when the dictation key went down.
+    var onRepaste: (() -> Void)?
 
     private var monitors: [Any] = []
     private var isDown = false
+    private var repasteDown = false
     private var downAt = Date()
 
     func start() {
@@ -35,7 +38,12 @@ final class Hotkey {
         switch e.type {
         case .flagsChanged where e.keyCode == Prefs.hotkey.keyCode:
             let down = e.modifierFlags.contains(Prefs.hotkey.flag)
-            if down && !isDown {
+            if down && !isDown && !repasteDown && e.modifierFlags.contains(.shift) {
+                repasteDown = true
+                onRepaste?()
+            } else if !down && repasteDown {
+                repasteDown = false
+            } else if down && !isDown && !repasteDown {
                 isDown = true
                 downAt = Date()
                 onDown?()

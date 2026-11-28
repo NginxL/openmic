@@ -56,6 +56,8 @@ final class Controller: ObservableObject {
         hotkey.onUp = { [weak self] held in self?.keyUp(held) }
         hotkey.onChord = { [weak self] in self?.chord() }
         hotkey.onEscape = { [weak self] in self?.cancel() }
+        hotkey.onRepaste = { [weak self] in self?.repasteLast() }
+        Paster.trackFrontmostApp()
         hotkey.start()
 
         if !axTrusted { requestAccessibility() }
@@ -132,6 +134,14 @@ final class Controller: ObservableObject {
         case .starting, .recording: stop()
         case .transcribing: break
         }
+    }
+
+    /// Pastes the newest transcript again into the last app that was in front.
+    func repasteLast() {
+        guard let text = store.entries.first?.text else { return fail("No transcript to paste") }
+        if case .idle = state {} else if case .failed = state {} else { return }
+        showFlash(.pasted, for: 1.2)
+        Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
     }
 
     func start() {
