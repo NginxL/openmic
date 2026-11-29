@@ -19,7 +19,7 @@ final class Store: ObservableObject {
 
     init() {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("chatgpt-dictate", isDirectory: true)
+            .appendingPathComponent("openmic", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         url = dir.appendingPathComponent("history.json")
         if let data = try? Data(contentsOf: url) {

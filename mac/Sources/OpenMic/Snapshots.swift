@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 
 /// Renders README screenshots from real views, then quits.
-/// Usage: DICTATE_SNAPSHOTS=docs/screenshots ~/Applications/Dictate.app/Contents/MacOS/Dictate
+/// Usage: OPENMIC_SNAPSHOTS=docs/screenshots ~/Applications/OpenMic.app/Contents/MacOS/OpenMic
 /// Uses whatever history is on disk, so load sample data first.
 @MainActor
 enum Snapshots {
-    static var dir: String? { ProcessInfo.processInfo.environment["DICTATE_SNAPSHOTS"] }
+    static var dir: String? { ProcessInfo.processInfo.environment["OPENMIC_SNAPSHOTS"] }
 
     static func run(store: Store, ctl: Controller) {
         guard let dir else { return }

@@ -14,7 +14,7 @@ labels: bug
 **Environment**
 - macOS:
 - Chrome:
-- Dictate version (Settings › About):
+- OpenMic version (Settings › About):
 
 **Extension console**
-Paste the `[dictate]` lines from the service worker console (`chrome://extensions` › Dictate › service worker).
+Paste the `[openmic]` lines from the service worker console (`chrome://extensions` › OpenMic › service worker).
