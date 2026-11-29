@@ -1,13 +1,14 @@
 import SwiftUI
 
 @main
-struct DictateApp: App {
+struct OpenMicApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store: Store
     @StateObject private var ctl: Controller
 
     init() {
         if Snapshots.dir == nil { AppDelegate.handOffIfRunning() }
+        Migration.run()
         Prefs.register()
         let s = Store()
         _store = StateObject(wrappedValue: s)

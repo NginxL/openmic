@@ -31,7 +31,7 @@ struct PanelView: View {
         HStack(spacing: 10) {
             AppGlyph(size: 30)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Dictate").font(.system(size: 14, weight: .semibold))
+                Text("OpenMic").font(.system(size: 14, weight: .semibold))
                 HStack(spacing: 5) {
                     Circle().fill(ctl.connected ? Color.green : Color.secondary).frame(width: 6, height: 6)
                     Text(ctl.connected ? "Connected to ChatGPT" : "Chrome extension offline")
@@ -373,7 +373,7 @@ struct HistoryView: View {
         .background(.background)
         .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
         .toolbar { toolbar }
-        .navigationTitle("Dictate")
+        .navigationTitle("OpenMic")
         .frame(minWidth: 760, minHeight: 560)
     }
 

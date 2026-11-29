@@ -247,7 +247,7 @@ struct AboutPane: View {
         VStack(spacing: 14) {
             AppGlyph(size: 64)
             VStack(spacing: 2) {
-                Text("Dictate").font(.title2.weight(.semibold))
+                Text("OpenMic").font(.title2.weight(.semibold))
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                     .font(.caption).foregroundStyle(.secondary)
             }

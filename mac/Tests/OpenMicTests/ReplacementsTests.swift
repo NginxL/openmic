@@ -1,5 +1,5 @@
 import XCTest
-@testable import Dictate
+@testable import OpenMic
 
 final class ReplacementsTests: XCTestCase {
     func testWholeWordSkipsInsideWords() {

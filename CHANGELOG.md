@@ -4,6 +4,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- Renamed from chatgpt-dictate to OpenMic. The repo moved to `oddvectors/openmic`; old GitHub URLs redirect.
+- The app is now `~/Applications/OpenMic.app` with bundle ID `local.openmic`. `build.sh` removes the old `Dictate.app`.
+- On first launch, OpenMic moves settings from `local.chatgpt-dictate` and history from `Application Support/chatgpt-dictate` to `Application Support/openmic`.
+- New signing identity name "OpenMic Local". An existing "Dictate Local" identity still works.
+
+### Upgrading
+- Grant Accessibility again to OpenMic.app, and remove the old Dictate entry from the list.
+- Reload the extension in `chrome://extensions`. If you cloned into a new folder, load it unpacked again from the new path.
+
 ## [0.4.0] - 2026-11-29
 
 ### Changed
@@ -54,6 +64,6 @@ First public pre-release.
 - Rate limits: click jitter, minimum gap, hourly cap, single tab.
 - `install.sh` for one-command setup with a stable local signing identity.
 
-[0.4.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.4.0
-[0.3.1]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.1
-[0.3.0]: https://github.com/qaziabubakar/chatgpt-dictate/releases/tag/v0.3.0
+[0.4.0]: https://github.com/oddvectors/openmic/releases/tag/v0.4.0
+[0.3.1]: https://github.com/oddvectors/openmic/releases/tag/v0.3.1
+[0.3.0]: https://github.com/oddvectors/openmic/releases/tag/v0.3.0

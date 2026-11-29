@@ -48,7 +48,7 @@ final class RuleStore: ObservableObject {
             self.url = url
         } else {
             let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("chatgpt-dictate", isDirectory: true)
+                .appendingPathComponent("openmic", isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             self.url = dir.appendingPathComponent("dictionary.json")
         }

@@ -41,7 +41,7 @@ final class AudioMeter: ObservableObject {
             let level = CGFloat(max(0, min(1, (db + 50) / 40)))
             Task { @MainActor in self.push(level) }
         }
-        do { try e.start(); engine = e } catch { NSLog("[dictate] meter: \(error)") }
+        do { try e.start(); engine = e } catch { NSLog("[openmic] meter: \(error)") }
     }
 
     /// Fake speech levels for README screenshots.

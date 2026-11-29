@@ -9,7 +9,7 @@ Free push-to-talk dictation for macOS. A Swift menu bar app owns the hotkey, the
 - `extension/selectors.js`: every ChatGPT DOM selector. A ChatGPT UI change almost always needs a fix here alone.
 - `extension/content.js`: clicks start, stop and cancel, reads the transcript from the composer.
 - `extension/background.js`: WebSocket client, tab handling, rate limits.
-- `mac/Sources/Dictate/Controller.swift`: state machine (idle, starting, recording, transcribing). Start here for behavior changes.
+- `mac/Sources/OpenMic/Controller.swift`: state machine (idle, starting, recording, transcribing). Start here for behavior changes.
 - `Bridge.swift`: WebSocket server. Pins the first extension origin. `Hotkey.swift`: key monitor. `Paster.swift`: clipboard and Cmd+V.
 - `Overlay.swift`: floating pill. `Views.swift`: panel and History. `Settings.swift`: preferences, `Key` and `Prefs`.
 - `Store.swift`: history JSON and stats. `Snapshots.swift`: README screenshot mode.
@@ -18,15 +18,15 @@ Free push-to-talk dictation for macOS. A Swift menu bar app owns the hotkey, the
 App to extension: `{cmd: start|stop|cancel, sid}`. Extension to app: `{event: opening|recording|transcribing|done|cancelled|error, sid, text?, message?}`, plus `hello`, `hotkey` and `ping` without sid. The app drops events whose sid does not match the current session.
 
 ## Commands
-- `mac/build.sh`: build, sign with "Dictate Local", install to `~/Applications/Dictate.app`. Run `mac/make-cert.sh` once per machine first.
+- `mac/build.sh`: build, sign with "OpenMic Local", install to `~/Applications/OpenMic.app`. Run `mac/make-cert.sh` once per machine first.
 - `scripts/screenshots.sh`: regenerate `docs/screenshots` with sample data.
 - Check JS with `node --check extension/*.js`. There are no automated tests. Verify with one real dictation.
 
 ## Gotchas
 - After an extension change, the owner must click reload in `chrome://extensions` and reload the ChatGPT tab. Say so.
-- Keep exactly one app copy at `~/Applications`. `build.sh` deletes `mac/build/Dictate.app` for that reason. Two copies fight over the port.
+- Keep exactly one app copy at `~/Applications`. `build.sh` deletes `mac/build/OpenMic.app` for that reason. Two copies fight over the port.
 - Signing with an ad-hoc signature resets macOS permissions. Always use `build.sh`.
-- The owner's real history is in `~/Library/Application Support/chatgpt-dictate/history.json`. Never read it into commits or screenshots.
+- The owner's real history is in `~/Library/Application Support/openmic/history.json`. Never read it into commits or screenshots.
 - `SEL.never` must keep voice mode and send from matching.
 - Public repo: no personal data, keys or local paths in commits.
 

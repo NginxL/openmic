@@ -2,7 +2,7 @@ import AppKit
 
 /// Puts text on the clipboard and pastes it into the app that was in front when recording began.
 enum Paster {
-    /// The last app other than Dictate that was in front. Menu bar and History clicks paste here.
+    /// The last app other than OpenMic that was in front. Menu bar and History clicks paste here.
     @MainActor static private(set) var lastExternalApp: NSRunningApplication?
     private static var observer: Any?
 

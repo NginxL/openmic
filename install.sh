@@ -6,11 +6,11 @@ xcode-select -p >/dev/null 2>&1 || { echo "Install Xcode Command Line Tools firs
 mac/make-cert.sh
 mac/Assets/make-icns.sh >/dev/null
 mac/build.sh
-open "$HOME/Applications/Dictate.app"
+open "$HOME/Applications/OpenMic.app"
 cat <<MSG
 
-Dictate is installed and running. Finish in Chrome:
+OpenMic is installed and running. Finish in Chrome:
   1. chrome://extensions → Developer mode on → Load unpacked → $(pwd)/extension
   2. Open chatgpt.com, log in, pin the tab, click the mic once → Always allow.
-  3. Grant Accessibility when macOS asks (or click Grant in the Dictate panel).
+  3. Grant Accessibility when macOS asks (or click Grant in the OpenMic panel).
 MSG
