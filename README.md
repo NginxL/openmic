@@ -1,11 +1,12 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" alt="Dictate icon">
+  <img src="docs/icon.png" width="128" alt="OpenMic icon">
 </p>
 
-<h1 align="center">chatgpt-dictate</h1>
+<h1 align="center">OpenMic</h1>
 
 <p align="center">
-  Free push-to-talk dictation for macOS, powered by the voice input in your own ChatGPT account.
+  Free, open-source push-to-talk dictation for macOS, powered by the voice input in your own ChatGPT account.<br>
+  A free alternative to paid dictation apps such as Wispr Flow and Superwhisper.
 </p>
 
 <p align="center">
@@ -50,11 +51,11 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 
 **Dashboard.** Stats, this week's chart, top apps and searchable history, with paste, copy or delete on hover.
 
-<img src="docs/screenshots/history.png" width="760" alt="Dictate dashboard">
+<img src="docs/screenshots/history.png" width="760" alt="OpenMic dashboard">
 
 **Wide window.** From 1280 pt wide, a sidebar filters transcripts by app.
 
-<img src="docs/screenshots/history-wide.png" width="900" alt="Dictate dashboard in a wide window">
+<img src="docs/screenshots/history-wide.png" width="900" alt="OpenMic dashboard in a wide window">
 
 **Settings**
 
@@ -65,7 +66,7 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 ```mermaid
 sequenceDiagram
     participant You
-    participant App as Dictate.app (menu bar)
+    participant App as OpenMic.app (menu bar)
     participant Ext as Chrome extension
     participant Tab as ChatGPT tab (pinned)
     You->>App: Tap Right Option
@@ -92,20 +93,20 @@ The menu bar app owns the hotkey, the pill, pasting and history. The extension i
 ## Install
 
 ```sh
-git clone https://github.com/qaziabubakar/chatgpt-dictate.git
-cd chatgpt-dictate
+git clone https://github.com/oddvectors/openmic.git
+cd openmic
 ./install.sh
 ```
 
 `install.sh` does the following:
-1. Creates a self-signed code signing identity named "Dictate Local" in your login keychain. With it, macOS keeps the app's permissions across rebuilds.
-2. Builds the app and installs it to `~/Applications/Dictate.app`.
+1. Creates a self-signed code signing identity named "OpenMic Local" in your login keychain. With it, macOS keeps the app's permissions across rebuilds.
+2. Builds the app and installs it to `~/Applications/OpenMic.app`.
 3. Launches the app.
 
 Then finish in Chrome:
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension/` folder.
 2. Open [chatgpt.com](https://chatgpt.com), log in, pin the tab, click the mic once and choose **Always allow**.
-3. Grant **Accessibility** access when macOS asks. Dictate needs it to read the hotkey and to paste.
+3. Grant **Accessibility** access when macOS asks. OpenMic needs it to read the hotkey and to paste.
 
 The menu bar waveform loses its warning badge once the extension connects.
 
@@ -143,8 +144,8 @@ The Dictionary tab is one list of "When I say" and "Type" pairs. Each phrase is 
 ## Privacy
 
 - Audio goes to ChatGPT, exactly as when you click the mic yourself.
-- Dictate reads the mic level only to draw the waveform. It never records or stores audio.
-- Transcripts are stored in `~/Library/Application Support/chatgpt-dictate/history.json` with owner-only permissions (600) and never leave your Mac. Dictionary rules are stored next to it in `dictionary.json`.
+- OpenMic reads the mic level only to draw the waveform. It never records or stores audio.
+- Transcripts are stored in `~/Library/Application Support/openmic/history.json` with owner-only permissions (600) and never leave your Mac. Dictionary rules are stored next to it in `dictionary.json`.
 - No analytics and no network calls besides the local WebSocket.
 
 ## Troubleshooting
@@ -152,7 +153,7 @@ The Dictionary tab is one list of "When I say" and "Type" pairs. Each phrase is 
 | Symptom | Fix |
 |---|---|
 | Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. After reinstalling the extension, its ID changes: click Reset next to Trusted extension in Settings › About. |
-| Hotkey does nothing | Grant Accessibility in System Settings › Privacy & Security › Accessibility. If an old Dictate entry exists, remove it and add `~/Applications/Dictate.app`. |
+| Hotkey does nothing | Grant Accessibility in System Settings › Privacy & Security › Accessibility. If an old Dictate or OpenMic entry exists, remove it and add `~/Applications/OpenMic.app`. |
 | "Mic button not found" | ChatGPT changed its page. The extension's service worker console lists every button label. Update [`extension/selectors.js`](extension/selectors.js). |
 | Text is not pasted | Check Accessibility, and check that the cursor was in a text field when you started. The transcript is also on the clipboard and in History. |
 | Fn opens the emoji picker | Set System Settings › Keyboard › "Press 🌐 key to" to "Do Nothing". |
@@ -166,7 +167,7 @@ extension/        Chrome extension (Manifest V3)
   content.js      clicks dictation buttons, reads the transcript
   background.js   WebSocket client, tab management, rate limits
 mac/              Swift menu bar app (SwiftUI + AppKit)
-  Sources/Dictate Controller, Bridge, Hotkey, Overlay, Store, Views, Settings
+  Sources/OpenMic Controller, Bridge, Hotkey, Overlay, Store, Views, Settings
   build.sh        build, sign and install to ~/Applications
   make-cert.sh    one-time local signing identity
 scripts/          sample data and README screenshot generator

@@ -1,6 +1,6 @@
 # Security policy
 
-Report vulnerabilities privately through [GitHub security advisories](https://github.com/qaziabubakar/chatgpt-dictate/security/advisories/new), not in public issues.
+Report vulnerabilities privately through [GitHub security advisories](https://github.com/oddvectors/openmic/security/advisories/new), not in public issues.
 
 ## Scope
 - The local WebSocket bridge on `127.0.0.1:47321`. It pins the first extension origin and rejects all others.

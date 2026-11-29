@@ -17,7 +17,7 @@ final class HistoryWindow: NSObject, NSWindowDelegate {
             let host = NSHostingController(rootView: HistoryView().environmentObject(store))
             host.sceneBridgingOptions = [.toolbars, .title]
             let w = NSWindow(contentViewController: host)
-            w.title = "Dictate"
+            w.title = "OpenMic"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.setContentSize(NSSize(width: HistoryWindow.width, height: 800))
             w.contentMinSize = NSSize(width: 760, height: 560)
@@ -39,7 +39,7 @@ final class HistoryWindow: NSObject, NSWindowDelegate {
 
 /// Opens History when the app is launched again or its icon is clicked.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    static let showNote = Notification.Name("local.chatgpt-dictate.show-history")
+    static let showNote = Notification.Name("local.openmic.show-history")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DistributedNotificationCenter.default().addObserver(forName: AppDelegate.showNote, object: nil, queue: .main) { _ in

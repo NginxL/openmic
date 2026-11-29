@@ -11,7 +11,7 @@ let busy = false;
 function connect() {
   if (ws && ws.readyState <= 1) return;
   try { ws = new WebSocket(WS_URL); } catch { return; }
-  ws.onopen = () => { console.log('[dictate] app connected'); send({ event: 'hello' }); };
+  ws.onopen = () => { console.log('[openmic] app connected'); send({ event: 'hello' }); };
   ws.onmessage = (e) => { try { onAppMessage(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   ws.onclose = () => { ws = null; setTimeout(connect, 3000); };
   ws.onerror = () => {};
@@ -40,7 +40,7 @@ async function onAppMessage(m) {
 
 function report(res, sid) {
   if (res?.error) {
-    console.warn('[dictate]', res.error, JSON.stringify(res.labels || []));
+    console.warn('[openmic]', res.error, JSON.stringify(res.labels || []));
     send({ event: 'error', message: res.error, sid });
   } else if (res.state === 'recording') send({ event: 'recording', sid });
   else if (res.state === 'cancelled') send({ event: 'cancelled', sid });

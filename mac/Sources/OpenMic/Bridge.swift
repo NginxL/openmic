@@ -19,7 +19,7 @@ final class Bridge {
         ws.setClientRequestHandler(.main) { _, headers in
             let origin = headers.first { $0.name.lowercased() == "origin" }?.value ?? ""
             let ok = Bridge.trust(origin)
-            if !ok { NSLog("[dictate] rejected origin \(origin)") }
+            if !ok { NSLog("[openmic] rejected origin \(origin)") }
             return NWProtocolWebSocket.Response(status: ok ? .accept : .reject, subprotocol: nil)
         }
         let params = NWParameters.tcp
@@ -30,7 +30,7 @@ final class Bridge {
         do {
             listener = try NWListener(using: params)
         } catch {
-            NSLog("[dictate] listener failed: \(error)")
+            NSLog("[openmic] listener failed: \(error)")
             return
         }
         listener?.newConnectionHandler = { [weak self] c in self?.accept(c) }
