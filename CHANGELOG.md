@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+
 ### Added
 - Setup window on first launch. Four steps turn green on their own: Accessibility, the Chrome extension, ChatGPT and a first dictation. Reopen it from the menu bar panel while the extension is offline.
 - The app ships the Chrome extension and copies it to `~/Library/Application Support/openmic/Chrome Extension`, so there is one download.
@@ -91,6 +93,8 @@ First public pre-release.
 - Rate limits: click jitter, minimum gap, hourly cap, single tab.
 - `install.sh` for one-command setup with a stable local signing identity.
 
+[0.7.0]: https://github.com/oddvectors/openmic/releases/tag/v0.7.0
+[0.6.0]: https://github.com/oddvectors/openmic/releases/tag/v0.6.0
 [0.5.0]: https://github.com/oddvectors/openmic/releases/tag/v0.5.0
 [0.4.0]: https://github.com/oddvectors/openmic/releases/tag/v0.4.0
 [0.3.1]: https://github.com/oddvectors/openmic/releases/tag/v0.3.1
