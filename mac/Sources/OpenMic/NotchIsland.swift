@@ -172,6 +172,7 @@ struct NotchIsland: View {
     }
 
     private var hovering: Bool { model.hovering }
+    private var atRest: Bool { !hovering && ears == .none }
     private var shoulder: CGFloat { 6 }
 
     private var size: CGSize {
@@ -188,8 +189,10 @@ struct NotchIsland: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
+                // At rest nothing is drawn: the island only listens for hover over the notch.
                 IslandShape(bottomRadius: hovering ? 22 : 10, shoulder: shoulder)
                     .fill(Color.black)
+                    .opacity(atRest ? 0 : 1)
                     .shadow(color: .black.opacity(hovering ? 0.45 : 0), radius: 18, y: 8)
 
                 VStack(spacing: 0) {
@@ -208,6 +211,7 @@ struct NotchIsland: View {
             .frame(width: size.width, height: size.height)
             .animation(Self.spring, value: size)
             .animation(Self.spring, value: ears)
+            .animation(.easeOut(duration: 0.25), value: atRest)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
