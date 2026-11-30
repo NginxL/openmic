@@ -4,6 +4,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Changed
+- The recording pill appears faster. The extension now detects that recording started with a page observer instead of timers, which Chrome slows to about 1 s in the background ChatGPT tab. The random delay before the start click is gone.
+- The pill no longer shows "Building connection…". By default it appears only once recording starts. "Opening ChatGPT…" still shows when the tab must be opened.
+
+### Added
+- Setting "Show \"Starting mic\" before recording", off by default.
+
 ## [0.5.0] - 2026-11-29
 
 ### Changed

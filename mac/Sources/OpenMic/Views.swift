@@ -151,7 +151,7 @@ struct HeroCard: View {
             }
             .font(.caption)
         case .starting:
-            Text("Building connection").font(.system(size: 15, weight: .semibold))
+            Text("Starting mic").font(.system(size: 15, weight: .semibold))
             Text(ctl.openingTab ? "Opening ChatGPT, a few seconds" : "Speak after the chime")
                 .font(.caption).foregroundStyle(.secondary)
         case .recording:
