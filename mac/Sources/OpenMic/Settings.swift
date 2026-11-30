@@ -9,6 +9,10 @@ enum Key {
     static let sounds = "sounds"
     static let showPill = "showPill"
     static let showStartingPill = "showStartingPill"
+    static let notchIsland = "notchIsland"
+    static let pillWithIsland = "pillWithIsland"
+    static let islandOnExternal = "islandOnExternal"
+    static let pillPosition = "pillPosition"
     static let autoPaste = "autoPaste"
     static let restoreClipboard = "restoreClipboard"
     static let maxMinutes = "maxMinutes"
@@ -18,15 +22,31 @@ enum Key {
 
 enum Prefs {
     static let d = UserDefaults.standard
+
+    /// Settings on the General tab. History retention and launch at login are not included.
+    static let generalKeys = [
+        Key.appearance, Key.hotkey, Key.sounds, Key.showPill, Key.showStartingPill, Key.pillPosition,
+        Key.notchIsland, Key.pillWithIsland, Key.islandOnExternal,
+        Key.autoPaste, Key.restoreClipboard, Key.maxMinutes, Key.escDuringTranscribing,
+    ]
+
+    static func restoreGeneralDefaults() {
+        generalKeys.forEach(d.removeObject(forKey:))
+        applyAppearance()
+    }
     static func register() {
         d.register(defaults: [
-            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false,
+            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: false, Key.pillPosition: "bottom", Key.pillWithIsland: false, Key.islandOnExternal: false,
             Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
         ])
     }
     static var sounds: Bool { d.bool(forKey: Key.sounds) }
     static var showPill: Bool { d.bool(forKey: Key.showPill) }
     static var showStartingPill: Bool { d.bool(forKey: Key.showStartingPill) }
+    static var notchIsland: Bool { d.bool(forKey: Key.notchIsland) }
+    static var pillWithIsland: Bool { d.bool(forKey: Key.pillWithIsland) }
+    static var islandOnExternal: Bool { d.bool(forKey: Key.islandOnExternal) }
+    static var pillPosition: String { d.string(forKey: Key.pillPosition) ?? "bottom" }
     static var autoPaste: Bool { d.bool(forKey: Key.autoPaste) }
     static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
     static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
@@ -101,6 +121,11 @@ struct GeneralPane: View {
     @AppStorage(Key.sounds) private var sounds = true
     @AppStorage(Key.showPill) private var showPill = true
     @AppStorage(Key.showStartingPill) private var showStartingPill = false
+    @AppStorage(Key.notchIsland) private var notchIsland = false
+    @State private var confirmRestore = false
+    @AppStorage(Key.pillPosition) private var pillPosition = "bottom"
+    @AppStorage(Key.pillWithIsland) private var pillWithIsland = false
+    @AppStorage(Key.islandOnExternal) private var islandOnExternal = false
     @AppStorage(Key.autoPaste) private var autoPaste = true
     @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
     @AppStorage(Key.maxMinutes) private var maxMinutes = 4
@@ -137,21 +162,76 @@ struct GeneralPane: View {
                 Picker("Stop automatically after", selection: $maxMinutes) {
                     ForEach([1, 2, 4, 8], id: \.self) { Text("\($0) min").tag($0) }
                 }
-                Toggle("Esc also cancels while transcribing", isOn: $escDuringTranscribing)
+                Toggle(isOn: $escDuringTranscribing) {
+                    Text("Esc also cancels while transcribing")
+                    Text("Esc always cancels a recording. With this on, it also throws away a transcript that is still on its way.")
+                }
                 Toggle("Play sounds", isOn: $sounds)
                 Toggle("Show floating pill", isOn: $showPill)
-                Toggle("Show \"Starting mic\" before recording", isOn: $showStartingPill)
+                Toggle(isOn: $showStartingPill) {
+                    Text("Show \"Starting mic\" before recording")
+                    Text("Shows the pill while ChatGPT turns on the mic. Off: the pill appears once you can speak.")
+                }
                     .disabled(!showPill)
+                Picker("Pill position", selection: $pillPosition) {
+                    Text("Bottom center").tag("bottom")
+                    Text("Bottom left").tag("bottomLeft")
+                    Text("Bottom right").tag("bottomRight")
+                    Text("Top center").tag("top")
+                }
+                .disabled(!showPill)
+            }
+            Section {
+                Toggle(isOn: $notchIsland) {
+                    HStack(spacing: 8) {
+                        Text("Show status in the notch")
+                        Text("EXPERIMENTAL")
+                            .font(.system(size: 9, weight: .bold)).tracking(0.6)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(Color.orange.opacity(0.15)))
+                    }
+                }
+                if notchIsland {
+                    Toggle(isOn: $islandOnExternal) {
+                    Text("Also use a notch on external displays")
+                    Text("Adds a notch-style island at the top center of other displays.")
+                }
+                    Toggle(isOn: $pillWithIsland) {
+                    Text("Also show the pill while recording")
+                    Text("Useful on big screens where the top edge is out of view.")
+                }
+                }
+            } header: {
+                Text("Notch")
+            } footer: {
+                Text(notchIsland ? "Displays without the notch show the pill."
+                                 : "Shows recording status around the MacBook notch instead of the pill.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Output") {
                 Toggle("Paste into the active app", isOn: $autoPaste)
-                Toggle("Restore my clipboard after pasting", isOn: $restoreClipboard)
+                Toggle(isOn: $restoreClipboard) {
+                    Text("Restore my clipboard after pasting")
+                    Text("OpenMic pastes through the clipboard. This puts back what you had copied before.")
+                }
                     .disabled(!autoPaste)
                 Text(autoPaste ? "The transcript is typed where your cursor is." : "The transcript is only copied. Press ⌘V to paste.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Restore defaults…") { confirmRestore = true }
+                }
+            }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Restore the General settings to their defaults?", isPresented: $confirmRestore) {
+            Button("Restore defaults", role: .destructive) { Prefs.restoreGeneralDefaults() }
+        } message: {
+            Text("History, the dictionary and launch at login stay as they are.")
+        }
         .frame(height: 640)
     }
 
@@ -191,7 +271,7 @@ struct DictionaryPane: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Fix words ChatGPT gets wrong: \"claude mem\" → \"claude-mem\".")
+                    Text("Fix words ChatGPT gets wrong: \"i phone\" → \"iPhone\".")
                     Text("Add shortcuts for text you type often: \"my email\" → your address.")
                     Text("Phrases match whole words, ignoring case, anywhere in a transcript. Say only the phrase to type just the replacement.")
                 }
