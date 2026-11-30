@@ -42,11 +42,15 @@ final class Controller: ObservableObject {
     @Published private(set) var openingTab = false { didSet { syncPill() } }
 
     let meter = AudioMeter()
-    private let store: Store
+    let store: Store
     private let bridge = Bridge()
     private let hotkey = Hotkey()
     private var overlay: OverlayWindow?
-    private var targetApp: NSRunningApplication?
+    private var notches: [NotchWindow] = []
+    /// The notch island shows status instead of the bottom pill.
+    @Published private(set) var islandActive = false
+    /// The app the transcript will be pasted into.
+    @Published private(set) var targetApp: NSRunningApplication?
     private var startedAt: Date?
     private var startedByThisPress = false
     private var pendingStop = false
@@ -69,6 +73,14 @@ final class Controller: ObservableObject {
             Task { @MainActor in self?.store.purge(olderThanDays: Prefs.retentionDays) }
         }
         overlay = OverlayWindow(controller: self)
+        syncNotches()
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.notches = []; self?.syncNotches() }
+        }
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.syncNotches() }
+        }
 
         bridge.onConnectionChange = { [weak self] up in self?.connected = up }
         bridge.onMessage = { [weak self] m in self?.handle(m) }
@@ -214,6 +226,38 @@ final class Controller: ObservableObject {
         Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
     }
 
+    /// Islands on the built-in notch display, and on every other display when that setting is on.
+    private var islandConfig: [Bool] = []
+    private func syncNotches() {
+        let want = Prefs.notchIsland
+            ? NSScreen.screens.filter { Prefs.islandOnExternal || NotchGeometry.rect(of: $0) != nil } : []
+        let config = [Prefs.notchIsland, Prefs.islandOnExternal]
+        if config != islandConfig || notches.count != want.count {
+            islandConfig = config
+            notches = want.map { NotchWindow(controller: self, screen: $0) }
+        }
+        updateIsland()
+    }
+
+    /// The bottom pill steps aside when the display under the mouse has an island.
+    private func updateIsland() {
+        let s = NotchGeometry.screenUnderMouse()
+        let on = notches.contains { $0.screen == s }
+        if islandActive != on { islandActive = on }
+    }
+
+    /// Pastes a history entry into the last app that was in front.
+    func paste(_ text: String) {
+        if case .idle = state {} else if case .failed = state {} else { return }
+        showFlash(.pasted, for: 1.6)
+        Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
+    }
+
+    func copy(_ text: String) {
+        showFlash(.copied, for: 1.2)
+        Paster.copy(text)
+    }
+
     func start() {
         guard connected else { return fail("Chrome extension not connected") }
         let front = NSWorkspace.shared.frontmostApplication
@@ -221,6 +265,7 @@ final class Controller: ObservableObject {
         pendingStop = false
         flash = nil
         overlay?.reposition()
+        updateIsland()
         openingTab = false
         state = .starting
         sid = UUID().uuidString
@@ -316,7 +361,7 @@ final class Controller: ObservableObject {
                             bundleID: targetApp?.bundleIdentifier))
             state = .idle
             if Prefs.autoPaste {
-                showFlash(.pasted, for: 1.2)
+                showFlash(.pasted, for: 1.8)
                 Paster.paste(text, into: targetApp, restore: Prefs.restoreClipboard)
             } else {
                 showFlash(.copied, for: 1.2)

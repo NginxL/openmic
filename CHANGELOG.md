@@ -4,12 +4,21 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
 ### Changed
 - The recording pill appears faster. The extension now detects that recording started with a page observer instead of timers, which Chrome slows to about 1 s in the background ChatGPT tab. The random delay before the start click is gone.
 - The pill no longer shows "Building connection…". By default it appears only once recording starts. "Opening ChatGPT…" still shows when the tab must be opened.
 
+- The pill is larger, with a rounded font and a material background. Recording no longer shows a glow.
+- Opening OpenMic from the Dock, Finder or Spotlight opens the History window. A launch at login stays in the menu bar.
+
 ### Added
 - Setting "Show \"Starting mic\" before recording", off by default.
+- Notch island (experimental, off by default): recording status around the MacBook notch, with a timer, live waveform and red glow. On hover it shows Stop and Discard, or when idle the last 3 transcripts (click pastes, Shift-click copies), History and Start. Optional on external displays, and optionally with the pill too.
+- Setting "Pill position": bottom center, bottom left, bottom right or top center.
+- Short hints under the less obvious settings.
+- "Restore defaults" for the General settings.
 
 ## [0.5.0] - 2026-11-29
 

@@ -4,7 +4,7 @@ import SwiftUI
 /// Borderless, click-through panel at the bottom center of the screen that hosts the status pill.
 final class OverlayWindow {
     private let panel: NSPanel
-    private let size = NSSize(width: 360, height: 90)
+    private let size = NSSize(width: 480, height: 130)
 
     @MainActor
     init(controller: Controller) {
@@ -26,7 +26,14 @@ final class OverlayWindow {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         guard let vf = screen?.visibleFrame else { return }
-        panel.setFrameOrigin(NSPoint(x: vf.midX - size.width / 2, y: vf.minY + 16))
+        let x: CGFloat, y: CGFloat
+        switch Prefs.pillPosition {
+        case "top": x = vf.midX - size.width / 2; y = vf.maxY - size.height - 8
+        case "bottomLeft": x = vf.minX - 40; y = vf.minY
+        case "bottomRight": x = vf.maxX - size.width + 40; y = vf.minY
+        default: x = vf.midX - size.width / 2; y = vf.minY
+        }
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
 }
 
@@ -35,7 +42,7 @@ struct PillHost: View {
 
     var body: some View {
         ZStack {
-            if let phase = ctl.pillPhase {
+            if let phase = ctl.pillPhase, !ctl.islandActive || (Prefs.pillWithIsland && phase.key == "listening") {
                 Pill(phase: phase)
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
                     .id(phase.key)
@@ -66,13 +73,18 @@ struct Pill: View {
     @EnvironmentObject var meter: AudioMeter
 
     var body: some View {
-        HStack(spacing: 10) { content }
-            .padding(.horizontal, 16)
-            .frame(height: 40)
+        HStack(spacing: 12) { content }
+            .padding(.horizontal, 18)
+            .frame(height: 46)
             .background(
-                Capsule().fill(Color(white: 0.08).opacity(0.92))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+                ZStack {
+                    Capsule().fill(.ultraThinMaterial)
+                    Capsule().fill(Color.black.opacity(0.72))
+                }
+                .overlay(Capsule().strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom),
+                    lineWidth: 1))
+                .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
             )
             .environment(\.colorScheme, .dark)
     }
@@ -80,29 +92,30 @@ struct Pill: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .standby(let openingTab):
+            StandbyBars()
             Text(openingTab ? "Opening ChatGPT…" : "Starting mic…")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                .font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.8))
         case .listening(let since):
             PulsingDot()
-            LiveBars(levels: meter.levels)
+            LiveBars(levels: meter.levels.map { min(1, sqrt($0) * 1.2) }, height: 24)
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(Format.clock(ctx.date.timeIntervalSince(since)))
-                    .font(.system(size: 12, weight: .medium, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.7))
+                    .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.9))
             }
         case .transcribing:
             ThinkingBars()
-            Text("Transcribing").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+            Text("Transcribing").font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.9))
         case .copied:
-            Image(systemName: "doc.on.clipboard.fill").foregroundStyle(.green).font(.system(size: 14))
-            Text("Copied").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+            Image(systemName: "doc.on.clipboard.fill").foregroundStyle(.green).font(.system(size: 17))
+            Text("Copied").font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.9))
         case .pasted:
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.system(size: 15))
-            Text("Pasted").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.9))
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.system(size: 18))
+            Text("Pasted").font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.9))
         case .error(let msg):
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.system(size: 13))
-            Text(msg).font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
-                .lineLimit(1).frame(maxWidth: 260)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).font(.system(size: 16))
+            Text(msg).font(.system(size: 14, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.9))
+                .lineLimit(1).frame(maxWidth: 340)
         }
     }
 }
