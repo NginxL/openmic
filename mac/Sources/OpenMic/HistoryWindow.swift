@@ -41,7 +41,21 @@ final class HistoryWindow: NSObject, NSWindowDelegate {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     static let showNote = Notification.Name("local.openmic.show-history")
 
+    private var launchedAtLogin = false
+
+    /// The launch Apple event is only readable before launching finishes.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        launchedAtLogin = e?.eventID == kAEOpenApplication
+            && e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // A launch from the Dock, Finder or Spotlight opens the window at once.
+        // A launch at login stays quietly in the menu bar.
+        if !launchedAtLogin, Snapshots.dir == nil {
+            Task { @MainActor in HistoryWindow.shared.show() }
+        }
         DistributedNotificationCenter.default().addObserver(forName: AppDelegate.showNote, object: nil, queue: .main) { _ in
             Task { @MainActor in HistoryWindow.shared.show() }
         }
