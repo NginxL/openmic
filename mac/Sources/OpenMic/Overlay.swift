@@ -26,7 +26,14 @@ final class OverlayWindow {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         guard let vf = screen?.visibleFrame else { return }
-        panel.setFrameOrigin(NSPoint(x: vf.midX - size.width / 2, y: vf.minY + 16))
+        let x: CGFloat, y: CGFloat
+        switch Prefs.pillPosition {
+        case "top": x = vf.midX - size.width / 2; y = vf.maxY - size.height - 8
+        case "bottomLeft": x = vf.minX - 40; y = vf.minY
+        case "bottomRight": x = vf.maxX - size.width + 40; y = vf.minY
+        default: x = vf.midX - size.width / 2; y = vf.minY
+        }
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
 }
 
@@ -65,12 +72,10 @@ struct Pill: View {
     let phase: PillPhase
     @EnvironmentObject var meter: AudioMeter
 
-    private var listening: Bool { if case .listening = phase { return true } else { return false } }
-
     var body: some View {
         HStack(spacing: 12) { content }
-            .padding(.horizontal, 22)
-            .frame(height: 54)
+            .padding(.horizontal, 18)
+            .frame(height: 46)
             .background(
                 ZStack {
                     Capsule().fill(.ultraThinMaterial)
@@ -79,8 +84,7 @@ struct Pill: View {
                 .overlay(Capsule().strokeBorder(
                     LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.06)], startPoint: .top, endPoint: .bottom),
                     lineWidth: 1))
-                .overlay(Capsule().strokeBorder(Color.red.opacity(listening ? 0.55 : 0), lineWidth: 1.5).blur(radius: 0.5))
-                .shadow(color: listening ? .red.opacity(0.35) : .black.opacity(0.4), radius: listening ? 22 : 16, y: 6)
+                .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
             )
             .environment(\.colorScheme, .dark)
     }
@@ -92,8 +96,8 @@ struct Pill: View {
             Text(openingTab ? "Opening ChatGPT…" : "Starting mic…")
                 .font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.8))
         case .listening(let since):
-            GlowDot(color: .red).scaleEffect(1.4)
-            LiveBars(levels: meter.levels.map { min(1, sqrt($0) * 1.2) }, height: 28)
+            PulsingDot()
+            LiveBars(levels: meter.levels.map { min(1, sqrt($0) * 1.2) }, height: 24)
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(Format.clock(ctx.date.timeIntervalSince(since)))
                     .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())

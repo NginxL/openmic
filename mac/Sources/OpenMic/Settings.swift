@@ -12,6 +12,7 @@ enum Key {
     static let notchIsland = "notchIsland"
     static let pillWithIsland = "pillWithIsland"
     static let islandOnExternal = "islandOnExternal"
+    static let pillPosition = "pillPosition"
     static let autoPaste = "autoPaste"
     static let restoreClipboard = "restoreClipboard"
     static let maxMinutes = "maxMinutes"
@@ -23,7 +24,7 @@ enum Prefs {
     static let d = UserDefaults.standard
     static func register() {
         d.register(defaults: [
-            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: true, Key.pillWithIsland: false, Key.islandOnExternal: false,
+            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: false, Key.pillPosition: "bottom", Key.pillWithIsland: false, Key.islandOnExternal: false,
             Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
         ])
     }
@@ -33,6 +34,7 @@ enum Prefs {
     static var notchIsland: Bool { d.bool(forKey: Key.notchIsland) }
     static var pillWithIsland: Bool { d.bool(forKey: Key.pillWithIsland) }
     static var islandOnExternal: Bool { d.bool(forKey: Key.islandOnExternal) }
+    static var pillPosition: String { d.string(forKey: Key.pillPosition) ?? "bottom" }
     static var autoPaste: Bool { d.bool(forKey: Key.autoPaste) }
     static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
     static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
@@ -107,7 +109,8 @@ struct GeneralPane: View {
     @AppStorage(Key.sounds) private var sounds = true
     @AppStorage(Key.showPill) private var showPill = true
     @AppStorage(Key.showStartingPill) private var showStartingPill = false
-    @AppStorage(Key.notchIsland) private var notchIsland = true
+    @AppStorage(Key.notchIsland) private var notchIsland = false
+    @AppStorage(Key.pillPosition) private var pillPosition = "bottom"
     @AppStorage(Key.pillWithIsland) private var pillWithIsland = false
     @AppStorage(Key.islandOnExternal) private var islandOnExternal = false
     @AppStorage(Key.autoPaste) private var autoPaste = true
@@ -151,14 +154,34 @@ struct GeneralPane: View {
                 Toggle("Show floating pill", isOn: $showPill)
                 Toggle("Show \"Starting mic\" before recording", isOn: $showStartingPill)
                     .disabled(!showPill)
+                Picker("Pill position", selection: $pillPosition) {
+                    Text("Bottom center").tag("bottom")
+                    Text("Bottom left").tag("bottomLeft")
+                    Text("Bottom right").tag("bottomRight")
+                    Text("Top center").tag("top")
+                }
+                .disabled(!showPill)
             }
-            Section("Notch") {
-                Toggle("Show status in the notch", isOn: $notchIsland)
-                Toggle("Also use a notch on external displays", isOn: $islandOnExternal)
-                    .disabled(!notchIsland)
-                Toggle("Also show the bottom pill while recording", isOn: $pillWithIsland)
-                    .disabled(!notchIsland)
-                Text("Displays without the notch show the bottom pill.")
+            Section {
+                Toggle(isOn: $notchIsland) {
+                    HStack(spacing: 8) {
+                        Text("Show status in the notch")
+                        Text("EXPERIMENTAL")
+                            .font(.system(size: 9, weight: .bold)).tracking(0.6)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(Color.orange.opacity(0.15)))
+                    }
+                }
+                if notchIsland {
+                    Toggle("Also use a notch on external displays", isOn: $islandOnExternal)
+                    Toggle("Also show the pill while recording", isOn: $pillWithIsland)
+                }
+            } header: {
+                Text("Notch")
+            } footer: {
+                Text(notchIsland ? "Displays without the notch show the pill."
+                                 : "Shows recording status around the MacBook notch instead of the pill.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Output") {
