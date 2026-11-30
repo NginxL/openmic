@@ -49,7 +49,8 @@ final class Controller: ObservableObject {
     private var notch: NotchWindow?
     /// The notch island shows status instead of the bottom pill.
     @Published private(set) var islandActive = false
-    private var targetApp: NSRunningApplication?
+    /// The app the transcript will be pasted into. The notch island shows its icon.
+    @Published private(set) var targetApp: NSRunningApplication?
     private var startedAt: Date?
     private var startedByThisPress = false
     private var pendingStop = false
@@ -225,12 +226,20 @@ final class Controller: ObservableObject {
     /// The island is used when it is on and the mouse is on the notch screen.
     /// Elsewhere, for example on an external display, the bottom pill shows.
     private func updateIsland() {
-        guard let notch, notch.available, let screen = NotchGeometry.notchScreen else {
-            if islandActive { islandActive = false }
-            return
-        }
-        let onIt = NSMouseInRect(NSEvent.mouseLocation, screen.frame, false)
-        if islandActive != onIt { islandActive = onIt }
+        let on = notch != nil && Prefs.notchIsland
+        if islandActive != on { islandActive = on }
+    }
+
+    /// Pastes a history entry into the last app that was in front.
+    func paste(_ text: String) {
+        if case .idle = state {} else if case .failed = state {} else { return }
+        showFlash(.pasted, for: 1.6)
+        Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
+    }
+
+    func copy(_ text: String) {
+        showFlash(.copied, for: 1.2)
+        Paster.copy(text)
     }
 
     func start() {
@@ -240,6 +249,7 @@ final class Controller: ObservableObject {
         pendingStop = false
         flash = nil
         overlay?.reposition()
+        notch?.follow()
         updateIsland()
         openingTab = false
         state = .starting
@@ -336,7 +346,7 @@ final class Controller: ObservableObject {
                             bundleID: targetApp?.bundleIdentifier))
             state = .idle
             if Prefs.autoPaste {
-                showFlash(.pasted, for: 1.2)
+                showFlash(.pasted, for: 1.8)
                 Paster.paste(text, into: targetApp, restore: Prefs.restoreClipboard)
             } else {
                 showFlash(.copied, for: 1.2)

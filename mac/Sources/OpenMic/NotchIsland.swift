@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The notch rect of a screen, in screen coordinates. nil on screens without a notch.
+/// Where the island sits on a screen, in screen coordinates.
 enum NotchGeometry {
+    /// The hardware notch. nil on screens without one.
     static func rect(of screen: NSScreen) -> NSRect? {
         let h = screen.safeAreaInsets.top
         guard h > 0, let l = screen.auxiliaryTopLeftArea, let r = screen.auxiliaryTopRightArea else { return nil }
@@ -12,29 +13,96 @@ enum NotchGeometry {
         return NSRect(x: f.minX + l.width, y: f.maxY - h, width: w, height: h)
     }
 
-    static var notchScreen: NSScreen? { NSScreen.screens.first { rect(of: $0) != nil } }
+    /// The hardware notch, or a virtual one at the top center of screens without a notch,
+    /// as tall as the menu bar.
+    static func island(of screen: NSScreen) -> NSRect {
+        if let r = rect(of: screen) { return r }
+        let f = screen.frame
+        let bar = f.maxY - screen.visibleFrame.maxY
+        let h = bar > 10 ? bar : 24
+        let w: CGFloat = 180
+        return NSRect(x: f.midX - w / 2, y: f.maxY - h, width: w, height: h)
+    }
+
+    static func screenUnderMouse() -> NSScreen? {
+        NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+    }
 }
 
-/// Shared by the window and the view: notch size, hover and the size the island is drawn at.
+/// Shared by the window and the view.
 @MainActor
 final class IslandModel: ObservableObject {
     @Published var notch = CGSize(width: 200, height: 32)
     @Published var hovering = false
 }
 
+// MARK: - Layout
+
+/// Every island size in one place, so the window's hover area and the drawing always agree.
+enum IslandLayout {
+    static let shoulder: CGFloat = 6
+    static let ear: CGFloat = 34
+    static let bulge: CGFloat = 5
+    static let hoverWidth: CGFloat = 400
+    static let previewWidth: CGFloat = 330
+    static let row: CGFloat = 28
+    static let controls: CGFloat = 52
+
+    /// What shows beside the notch when nobody hovers.
+    enum Ears: Equatable { case none, pressed, opening, recording, transcribing, done, error }
+
+    @MainActor static func ears(_ ctl: Controller) -> Ears {
+        switch ctl.state {
+        case .starting: return ctl.openingTab ? .opening : .pressed
+        case .recording: return .recording
+        case .transcribing: return .transcribing
+        case .idle, .failed:
+            switch ctl.pillPhase {
+            case .pasted, .copied: return .done
+            case .error: return .error
+            default: return .none
+            }
+        }
+    }
+
+    /// History rows on the idle hover panel.
+    @MainActor static func historyRows(_ ctl: Controller) -> Int {
+        switch ctl.state {
+        case .idle, .failed: return ctl.connected ? min(3, ctl.store.entries.count) : 0
+        default: return 0
+        }
+    }
+
+    @MainActor static func size(_ ctl: Controller, notch n: CGSize, hovering: Bool) -> CGSize {
+        let base = n.width + 2 * shoulder
+        if hovering {
+            let rows = CGFloat(historyRows(ctl))
+            let list = rows > 0 ? rows * row + 10 : 0
+            return CGSize(width: max(hoverWidth, base + 2 * ear), height: n.height + list + controls)
+        }
+        switch ears(ctl) {
+        case .none: return CGSize(width: base, height: n.height)
+        case .pressed: return CGSize(width: base + 2 * bulge, height: n.height + bulge)
+        case .done: return CGSize(width: max(previewWidth, base + 2 * ear), height: n.height + 30)
+        default: return CGSize(width: base + 2 * ear, height: n.height)
+        }
+    }
+}
+
+// MARK: - Window
+
 /// A borderless panel over the notch. It ignores the mouse until the cursor enters the island,
-/// so menu bar items next to the notch keep working. It never takes focus, so Stop still pastes
-/// into the app in front.
+/// so menu bar items keep working. It never takes focus, so Stop still pastes into the app in front.
+/// On a screen without a notch it sits over a virtual notch at the top center.
 @MainActor
 final class NotchWindow {
-    static let panelSize = NSSize(width: 640, height: 220)
-    static let ear: CGFloat = 34
-    static let hoverSize = CGSize(width: 400, height: 58)
+    static let panelSize = NSSize(width: 640, height: 260)
 
     private let panel: NSPanel
     private let model = IslandModel()
     private unowned let ctl: Controller
     private var notchRect: NSRect?
+    private var screen: NSScreen?
     private var monitors: [Any] = []
     private var collapse: DispatchWorkItem?
 
@@ -65,49 +133,70 @@ final class NotchWindow {
         }
     }
 
-    /// True when the island is available on this Mac and turned on.
-    var available: Bool { notchRect != nil && Prefs.notchIsland }
+    /// Moves the island to the screen under the mouse. Called when dictation starts.
+    func follow() {
+        let s = NotchGeometry.screenUnderMouse()
+        if s != screen { place(on: s) }
+    }
 
-    func place() {
-        guard let screen = NotchGeometry.notchScreen, let r = NotchGeometry.rect(of: screen) else {
-            notchRect = nil; panel.orderOut(nil); return
+    func place(on target: NSScreen? = nil) {
+        guard Prefs.notchIsland, let s = target ?? screen ?? NotchGeometry.screenUnderMouse() else {
+            panel.orderOut(nil); return
         }
+        screen = s
+        let r = NotchGeometry.island(of: s)
         notchRect = r
-        model.notch = r.size
-        let s = Self.panelSize
-        panel.setFrame(NSRect(x: r.midX - s.width / 2, y: screen.frame.maxY - s.height, width: s.width, height: s.height),
-                       display: true)
-        if Prefs.notchIsland { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+        if model.notch != r.size { model.notch = r.size }
+        let size = Self.panelSize
+        panel.setFrame(NSRect(x: r.midX - size.width / 2, y: s.frame.maxY - size.height,
+                              width: size.width, height: size.height), display: true)
+        panel.orderFrontRegardless()
     }
 
     /// Hover area in screen coordinates: the notch at rest, the open island while hovering.
     private func hoverRect() -> NSRect? {
         guard let r = notchRect else { return nil }
         if model.hovering {
-            let w = max(Self.hoverSize.width, r.width + 2 * Self.ear)
-            let h = r.height + Self.hoverSize.height
-            return NSRect(x: r.midX - w / 2, y: r.maxY - h, width: w, height: h).insetBy(dx: -8, dy: -8)
+            let s = IslandLayout.size(ctl, notch: r.size, hovering: true)
+            return NSRect(x: r.midX - s.width / 2, y: r.maxY - s.height, width: s.width, height: s.height)
+                .insetBy(dx: -8, dy: -8)
         }
         return r.insetBy(dx: -6, dy: 0)
     }
 
     private func track() {
-        guard available, let rect = hoverRect() else { return }
-        let inside = NSMouseInRect(NSEvent.mouseLocation, rect, false)
-        if inside {
+        guard Prefs.notchIsland else { return }
+        let mouse = NSEvent.mouseLocation
+        // An idle island follows the mouse to another screen, so hover works there too.
+        if !model.hovering, IslandLayout.ears(ctl) == .none,
+           let s = NotchGeometry.screenUnderMouse(), s != screen {
+            place(on: s)
+        }
+        guard let r = notchRect, let rect = hoverRect() else { return }
+        // Heading for a menu bar item beside the notch: close at once so the click goes through.
+        let inMenuBar = mouse.y >= r.minY && (mouse.x < r.minX - 6 || mouse.x > r.maxX + 6)
+        if model.hovering, inMenuBar {
             collapse?.cancel(); collapse = nil
-            if !model.hovering { model.hovering = true; panel.ignoresMouseEvents = false }
+            setHover(false)
+            return
+        }
+        if NSMouseInRect(mouse, rect, false) {
+            collapse?.cancel(); collapse = nil
+            if !model.hovering { setHover(true) }
         } else if model.hovering, collapse == nil {
             // A short delay stops flicker when the cursor grazes the edge.
             let work = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.collapse = nil
-                self.model.hovering = false
-                self.panel.ignoresMouseEvents = true
+                self?.collapse = nil
+                self?.setHover(false)
             }
             collapse = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
         }
+    }
+
+    private func setHover(_ on: Bool) {
+        model.hovering = on
+        panel.ignoresMouseEvents = !on
     }
 }
 
@@ -121,7 +210,7 @@ final class FirstClickHostingView<V: View>: NSHostingView<V> {
 /// The notch silhouette: flared top shoulders that melt into the menu bar, rounded bottom corners.
 struct IslandShape: Shape {
     var bottomRadius: CGFloat
-    var shoulder: CGFloat = 6
+    var shoulder: CGFloat = IslandLayout.shoulder
 
     var animatableData: CGFloat {
         get { bottomRadius }
@@ -150,61 +239,46 @@ struct IslandShape: Shape {
 struct NotchIsland: View {
     @EnvironmentObject var ctl: Controller
     @EnvironmentObject var store: Store
+    @EnvironmentObject var meter: AudioMeter
     @EnvironmentObject var model: IslandModel
+    @Namespace private var ns
 
     private static let spring = Animation.spring(response: 0.4, dampingFraction: 0.8)
 
-    /// What the island shows beside the notch when nobody hovers.
-    private enum Ears: Equatable { case none, opening, recording, transcribing, done, error }
-
-    private var ears: Ears {
-        switch ctl.state {
-        case .starting: return ctl.openingTab ? .opening : .none
-        case .recording: return .recording
-        case .transcribing: return .transcribing
-        case .idle, .failed:
-            switch ctl.pillPhase {
-            case .pasted, .copied: return .done
-            case .error: return .error
-            default: return .none
-            }
-        }
-    }
-
+    private var ears: IslandLayout.Ears { IslandLayout.ears(ctl) }
     private var hovering: Bool { model.hovering }
     private var atRest: Bool { !hovering && ears == .none }
-    private var shoulder: CGFloat { 6 }
+    private var size: CGSize { IslandLayout.size(ctl, notch: model.notch, hovering: hovering) }
 
-    private var size: CGSize {
-        let n = model.notch
-        let base = n.width + 2 * shoulder
-        if hovering {
-            return CGSize(width: max(NotchWindow.hoverSize.width, base + 2 * NotchWindow.ear),
-                          height: n.height + NotchWindow.hoverSize.height)
-        }
-        if ears != .none { return CGSize(width: base + 2 * NotchWindow.ear, height: n.height) }
-        return CGSize(width: base, height: n.height)
+    /// Mic level for the glow: the loudest of the last few samples, 0...1.
+    private var level: CGFloat {
+        guard ears == .recording else { return 0 }
+        return min(1, sqrt(meter.levels.suffix(3).max() ?? 0) * 1.2)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                // At rest nothing is drawn: the island only listens for hover over the notch.
-                IslandShape(bottomRadius: hovering ? 22 : 10, shoulder: shoulder)
+                IslandShape(bottomRadius: hovering ? 22 : (ears == .done ? 16 : 10))
                     .fill(Color.black)
-                    .opacity(atRest ? 0 : 1)
+                    // The mic glow: a red halo that brightens with the voice.
+                    .shadow(color: .red.opacity(hovering ? 0 : 0.15 + 0.6 * level), radius: 4 + 10 * level, y: 2)
                     .shadow(color: .black.opacity(hovering ? 0.45 : 0), radius: 18, y: 8)
+                    .overlay(alignment: .bottom) { glowLine }
+                    .opacity(atRest ? 0 : 1)
 
                 VStack(spacing: 0) {
                     earRow.frame(height: model.notch.height)
                     if hovering {
                         HoverPanel()
-                            .padding(.horizontal, 18 + shoulder)
+                            .padding(.horizontal, 18 + IslandLayout.shoulder)
                             .frame(maxHeight: .infinity)
                             .transition(.asymmetric(
                                 insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .top))
                                     .animation(Self.spring.delay(0.08)),
                                 removal: .opacity.animation(.easeOut(duration: 0.1))))
+                    } else if ears == .done {
+                        preview.transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.08)))
                     }
                 }
             }
@@ -218,35 +292,66 @@ struct NotchIsland: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// Left and right of the notch. The middle stays empty: nothing can draw in the cutout.
+    /// A thin red line along the bottom edge whose width follows the voice.
+    private var glowLine: some View {
+        Capsule()
+            .fill(LinearGradient(colors: [.red.opacity(0), .red, .red.opacity(0)], startPoint: .leading, endPoint: .trailing))
+            .frame(width: max(0, (size.width - 40) * (0.25 + 0.75 * level)), height: 1.5)
+            .opacity(ears == .recording && !hovering ? 0.4 + 0.6 * level : 0)
+            .padding(.bottom, 1)
+            .animation(.easeOut(duration: 0.12), value: level)
+    }
+
+    /// The notch row. The middle stays empty: nothing can draw in the cutout.
     private var earRow: some View {
         HStack(spacing: 0) {
-            ZStack { leftEar }.frame(width: NotchWindow.ear)
-            Spacer(minLength: model.notch.width)
-            ZStack { rightEar }.frame(width: NotchWindow.ear)
+            ZStack { indicator }.frame(width: IslandLayout.ear)
+            Spacer(minLength: 0)
+            ZStack { rightEar }.frame(width: IslandLayout.ear)
         }
-        .padding(.horizontal, shoulder)
-        .opacity(ears == .none && !hovering ? 0 : 1)
+        .padding(.horizontal, IslandLayout.shoulder)
+        .opacity(ears == .none || ears == .pressed ? 0 : 1)
     }
 
-    @ViewBuilder private var leftEar: some View {
+    /// One indicator that morphs: red dot while recording, wave while transcribing, check when done.
+    @ViewBuilder private var indicator: some View {
         switch ears {
-        case .recording: GlowDot(color: .red).transition(.opacity.combined(with: .scale(scale: 0.4)))
-        case .opening: GlowDot(color: .white.opacity(0.6)).transition(.opacity)
-        case .error: GlowDot(color: .orange, pulsing: false).transition(.opacity)
-        case .transcribing, .done, .none: EmptyView()
+        case .recording:
+            GlowDot(color: .red).matchedGeometryEffect(id: "indicator", in: ns)
+        case .transcribing:
+            MiniWave().matchedGeometryEffect(id: "indicator", in: ns)
+        case .done:
+            Image(systemName: ctl.pillPhase == .copied ? "doc.on.clipboard.fill" : "checkmark")
+                .font(.system(size: 11, weight: .bold)).foregroundStyle(.green)
+                .matchedGeometryEffect(id: "indicator", in: ns)
+        case .opening: GlowDot(color: .white.opacity(0.6))
+        case .error: GlowDot(color: .orange, pulsing: false)
+        case .none, .pressed: EmptyView()
         }
     }
 
+    /// The app the transcript goes to.
     @ViewBuilder private var rightEar: some View {
         switch ears {
-        case .recording: MiniBars().transition(.opacity)
-        case .transcribing: MiniWave().transition(.opacity)
-        case .done:
-            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.green).transition(.opacity.combined(with: .scale(scale: 0.5)))
-        case .opening, .error, .none: EmptyView()
+        case .recording, .transcribing:
+            if let icon = ctl.targetApp?.icon {
+                Image(nsImage: icon).resizable().interpolation(.high).frame(width: 16, height: 16)
+                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+            }
+        default: EmptyView()
         }
+    }
+
+    /// The first words of what was just pasted.
+    private var preview: some View {
+        let words = (store.entries.first?.text ?? "").split(separator: " ")
+        let line = words.prefix(6).joined(separator: " ") + (words.count > 6 ? "…" : "")
+        return Text(line)
+            .font(.system(size: 12, weight: .medium, design: .rounded))
+            .foregroundStyle(.white.opacity(0.8))
+            .lineLimit(1).truncationMode(.tail)
+            .padding(.horizontal, 22)
+            .frame(height: 26)
     }
 }
 
@@ -257,10 +362,21 @@ private struct HoverPanel: View {
     @EnvironmentObject var meter: AudioMeter
 
     var body: some View {
-        HStack(spacing: 12) {
-            status
-            Spacer(minLength: 8)
-            actions
+        VStack(spacing: 0) {
+            let rows = IslandLayout.historyRows(ctl)
+            if rows > 0 {
+                VStack(spacing: 0) {
+                    ForEach(store.entries.prefix(rows)) { e in IslandHistoryRow(text: e.text) }
+                }
+                .padding(.top, 6)
+                Divider().overlay(Color.white.opacity(0.08)).padding(.top, 4)
+            }
+            HStack(spacing: 10) {
+                status
+                Spacer(minLength: 8)
+                actions
+            }
+            .frame(height: IslandLayout.controls)
         }
         .font(.system(size: 13, weight: .medium, design: .rounded))
         .foregroundStyle(.white.opacity(0.85))
@@ -274,6 +390,9 @@ private struct HoverPanel: View {
                 Text(Format.clock(ctx.date.timeIntervalSince(since))).monospacedDigit()
             }
             LiveBars(levels: Array(meter.levels.suffix(12)), height: 20)
+            if let app = ctl.targetApp {
+                AppBadge(app: app)
+            }
         case .transcribing:
             ThinkingBars()
             Text("Transcribing")
@@ -290,11 +409,13 @@ private struct HoverPanel: View {
             } else if let p = ctl.health?.problem {
                 GlowDot(color: .orange, pulsing: false)
                 Text(p.message).lineLimit(1).truncationMode(.tail)
-            } else if let last = store.entries.first?.text {
-                Text(last).lineLimit(1).truncationMode(.tail).foregroundStyle(.white.opacity(0.7))
             } else {
                 GlowDot(color: .green, pulsing: false)
-                Text("Ready")
+                Text("Ready").foregroundStyle(.white.opacity(0.7))
+                Text("Click to paste, Shift-click to copy")
+                    .font(.system(size: 11, design: .rounded)).foregroundStyle(.white.opacity(0.35))
+                    .lineLimit(1)
+                    .opacity(IslandLayout.historyRows(ctl) > 0 ? 1 : 0)
             }
         }
     }
@@ -310,13 +431,52 @@ private struct HoverPanel: View {
             if ctl.connected, let p = ctl.health?.problem {
                 IslandButton(symbol: "wrench.and.screwdriver", help: p.fix.rawValue) { ctl.apply(p.fix) }
             }
-            if store.entries.first != nil {
-                IslandButton(symbol: "arrow.uturn.backward", help: "Paste last again") { ctl.repasteLast() }
-            }
             IslandButton(symbol: "clock.arrow.circlepath", help: "History") { HistoryWindow.shared.show() }
             IslandButton(symbol: "mic.fill", help: "Start dictation", prominent: true) { ctl.toggle() }
                 .disabled(!ctl.connected)
                 .opacity(ctl.connected ? 1 : 0.35)
+        }
+    }
+}
+
+/// One recent transcript. Click pastes it, Shift-click copies it.
+private struct IslandHistoryRow: View {
+    @EnvironmentObject var ctl: Controller
+    let text: String
+    @State private var over = false
+
+    var body: some View {
+        Button {
+            if NSEvent.modifierFlags.contains(.shift) { ctl.copy(text) } else { ctl.paste(text) }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "text.quote").font(.system(size: 10)).foregroundStyle(.white.opacity(0.35))
+                Text(text).lineLimit(1).truncationMode(.tail)
+                    .foregroundStyle(.white.opacity(over ? 0.95 : 0.7))
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.turn.down.left").font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(over ? 0.6 : 0))
+            }
+            .font(.system(size: 12, weight: .medium, design: .rounded))
+            .padding(.horizontal, 8)
+            .frame(height: IslandLayout.row)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white.opacity(over ? 0.08 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { over = h } }
+    }
+}
+
+/// Icon and name of the app the transcript goes to.
+private struct AppBadge: View {
+    let app: NSRunningApplication
+    var body: some View {
+        HStack(spacing: 5) {
+            if let icon = app.icon { Image(nsImage: icon).resizable().frame(width: 14, height: 14) }
+            Text(app.localizedName ?? "").font(.system(size: 11, design: .rounded))
+                .foregroundStyle(.white.opacity(0.5)).lineLimit(1)
         }
     }
 }
@@ -361,29 +521,15 @@ struct GlowDot: View {
     }
 }
 
-/// Five bars from the live mic level, small enough for the ear of the notch.
-private struct MiniBars: View {
-    @EnvironmentObject var meter: AudioMeter
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Array(meter.levels.suffix(5).enumerated()), id: \.offset) { _, v in
-                Capsule().fill(Color.white.opacity(0.9)).frame(width: 2.5, height: 3 + 11 * min(1, sqrt(v) * 1.2))
-            }
-        }
-        .frame(height: 14)
-        .animation(.easeOut(duration: 0.12), value: meter.levels)
-    }
-}
-
 /// A small traveling wave while ChatGPT transcribes.
 private struct MiniWave: View {
     var body: some View {
         TimelineView(.animation) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
             HStack(spacing: 2) {
-                ForEach(0..<5, id: \.self) { i in
+                ForEach(0..<4, id: \.self) { i in
                     Capsule().fill(Brand.gradient)
-                        .frame(width: 2.5, height: 4 + 9 * (0.5 + 0.5 * sin(t * 6 - Double(i) * 0.8)))
+                        .frame(width: 2.5, height: 4 + 8 * (0.5 + 0.5 * sin(t * 6 - Double(i) * 0.8)))
                 }
             }
             .frame(height: 14)

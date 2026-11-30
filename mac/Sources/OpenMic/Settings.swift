@@ -145,7 +145,7 @@ struct GeneralPane: View {
                 Toggle("Show floating pill", isOn: $showPill)
                 Toggle("Show \"Starting mic\" before recording", isOn: $showStartingPill)
                     .disabled(!showPill)
-                Toggle("Use the notch on MacBook screens (experimental)", isOn: $notchIsland)
+                Toggle("Show status in the notch island, not the bottom pill (experimental)", isOn: $notchIsland)
             }
             Section("Output") {
                 Toggle("Paste into the active app", isOn: $autoPaste)
