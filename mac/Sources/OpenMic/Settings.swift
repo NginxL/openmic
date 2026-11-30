@@ -11,6 +11,7 @@ enum Key {
     static let showStartingPill = "showStartingPill"
     static let notchIsland = "notchIsland"
     static let pillWithIsland = "pillWithIsland"
+    static let islandOnExternal = "islandOnExternal"
     static let autoPaste = "autoPaste"
     static let restoreClipboard = "restoreClipboard"
     static let maxMinutes = "maxMinutes"
@@ -22,7 +23,7 @@ enum Prefs {
     static let d = UserDefaults.standard
     static func register() {
         d.register(defaults: [
-            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: true, Key.pillWithIsland: false,
+            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: true, Key.pillWithIsland: false, Key.islandOnExternal: false,
             Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
         ])
     }
@@ -31,6 +32,7 @@ enum Prefs {
     static var showStartingPill: Bool { d.bool(forKey: Key.showStartingPill) }
     static var notchIsland: Bool { d.bool(forKey: Key.notchIsland) }
     static var pillWithIsland: Bool { d.bool(forKey: Key.pillWithIsland) }
+    static var islandOnExternal: Bool { d.bool(forKey: Key.islandOnExternal) }
     static var autoPaste: Bool { d.bool(forKey: Key.autoPaste) }
     static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
     static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
@@ -107,6 +109,7 @@ struct GeneralPane: View {
     @AppStorage(Key.showStartingPill) private var showStartingPill = false
     @AppStorage(Key.notchIsland) private var notchIsland = true
     @AppStorage(Key.pillWithIsland) private var pillWithIsland = false
+    @AppStorage(Key.islandOnExternal) private var islandOnExternal = false
     @AppStorage(Key.autoPaste) private var autoPaste = true
     @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
     @AppStorage(Key.maxMinutes) private var maxMinutes = 4
@@ -148,9 +151,15 @@ struct GeneralPane: View {
                 Toggle("Show floating pill", isOn: $showPill)
                 Toggle("Show \"Starting mic\" before recording", isOn: $showStartingPill)
                     .disabled(!showPill)
-                Toggle("Show status in the notch island, not the bottom pill (experimental)", isOn: $notchIsland)
+            }
+            Section("Notch") {
+                Toggle("Show status in the notch", isOn: $notchIsland)
+                Toggle("Also use a notch on external displays", isOn: $islandOnExternal)
+                    .disabled(!notchIsland)
                 Toggle("Also show the bottom pill while recording", isOn: $pillWithIsland)
                     .disabled(!notchIsland)
+                Text("Displays without the notch show the bottom pill.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Output") {
                 Toggle("Paste into the active app", isOn: $autoPaste)

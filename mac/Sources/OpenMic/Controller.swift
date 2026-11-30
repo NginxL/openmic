@@ -226,11 +226,23 @@ final class Controller: ObservableObject {
         Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
     }
 
-    /// One island per display while the setting is on.
+    /// Islands on the built-in notch display, and on every other display when that setting is on.
+    private var islandConfig: [Bool] = []
     private func syncNotches() {
-        let on = Prefs.notchIsland
-        if on, notches.isEmpty { notches = NSScreen.screens.map { NotchWindow(controller: self, screen: $0) } }
-        if !on, !notches.isEmpty { notches = [] }
+        let want = Prefs.notchIsland
+            ? NSScreen.screens.filter { Prefs.islandOnExternal || NotchGeometry.rect(of: $0) != nil } : []
+        let config = [Prefs.notchIsland, Prefs.islandOnExternal]
+        if config != islandConfig || notches.count != want.count {
+            islandConfig = config
+            notches = want.map { NotchWindow(controller: self, screen: $0) }
+        }
+        updateIsland()
+    }
+
+    /// The bottom pill steps aside when the display under the mouse has an island.
+    private func updateIsland() {
+        let s = NotchGeometry.screenUnderMouse()
+        let on = notches.contains { $0.screen == s }
         if islandActive != on { islandActive = on }
     }
 
@@ -253,6 +265,7 @@ final class Controller: ObservableObject {
         pendingStop = false
         flash = nil
         overlay?.reposition()
+        updateIsland()
         openingTab = false
         state = .starting
         sid = UUID().uuidString

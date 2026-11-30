@@ -105,7 +105,7 @@ final class NotchWindow {
     private let model = IslandModel()
     private unowned let ctl: Controller
     private var notchRect: NSRect?
-    private var screen: NSScreen?
+    private(set) var screen: NSScreen?
     private var monitors: [Any] = []
     private var collapse: DispatchWorkItem?
 
