@@ -22,6 +22,18 @@ enum Key {
 
 enum Prefs {
     static let d = UserDefaults.standard
+
+    /// Settings on the General tab. History retention and launch at login are not included.
+    static let generalKeys = [
+        Key.appearance, Key.hotkey, Key.sounds, Key.showPill, Key.showStartingPill, Key.pillPosition,
+        Key.notchIsland, Key.pillWithIsland, Key.islandOnExternal,
+        Key.autoPaste, Key.restoreClipboard, Key.maxMinutes, Key.escDuringTranscribing,
+    ]
+
+    static func restoreGeneralDefaults() {
+        generalKeys.forEach(d.removeObject(forKey:))
+        applyAppearance()
+    }
     static func register() {
         d.register(defaults: [
             Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: false, Key.pillPosition: "bottom", Key.pillWithIsland: false, Key.islandOnExternal: false,
@@ -110,6 +122,7 @@ struct GeneralPane: View {
     @AppStorage(Key.showPill) private var showPill = true
     @AppStorage(Key.showStartingPill) private var showStartingPill = false
     @AppStorage(Key.notchIsland) private var notchIsland = false
+    @State private var confirmRestore = false
     @AppStorage(Key.pillPosition) private var pillPosition = "bottom"
     @AppStorage(Key.pillWithIsland) private var pillWithIsland = false
     @AppStorage(Key.islandOnExternal) private var islandOnExternal = false
@@ -206,8 +219,19 @@ struct GeneralPane: View {
                 Text(autoPaste ? "The transcript is typed where your cursor is." : "The transcript is only copied. Press ⌘V to paste.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Restore defaults…") { confirmRestore = true }
+                }
+            }
         }
         .formStyle(.grouped)
+        .confirmationDialog("Restore the General settings to their defaults?", isPresented: $confirmRestore) {
+            Button("Restore defaults", role: .destructive) { Prefs.restoreGeneralDefaults() }
+        } message: {
+            Text("History, the dictionary and launch at login stay as they are.")
+        }
         .frame(height: 640)
     }
 
