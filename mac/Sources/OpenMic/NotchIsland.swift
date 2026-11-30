@@ -29,7 +29,7 @@ final class IslandModel: ObservableObject {
 final class NotchWindow {
     static let panelSize = NSSize(width: 640, height: 220)
     static let ear: CGFloat = 34
-    static let hoverSize = CGSize(width: 400, height: 84)
+    static let hoverSize = CGSize(width: 400, height: 58)
 
     private let panel: NSPanel
     private let model = IslandModel()
@@ -367,7 +367,7 @@ private struct MiniBars: View {
     var body: some View {
         HStack(spacing: 2) {
             ForEach(Array(meter.levels.suffix(5).enumerated()), id: \.offset) { _, v in
-                Capsule().fill(Color.white.opacity(0.9)).frame(width: 2.5, height: max(3, v * 14))
+                Capsule().fill(Color.white.opacity(0.9)).frame(width: 2.5, height: 3 + 11 * min(1, sqrt(v) * 1.2))
             }
         }
         .frame(height: 14)
