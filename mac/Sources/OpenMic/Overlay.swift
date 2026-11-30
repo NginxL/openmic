@@ -35,7 +35,7 @@ struct PillHost: View {
 
     var body: some View {
         ZStack {
-            if let phase = ctl.pillPhase {
+            if !ctl.islandActive, let phase = ctl.pillPhase {
                 Pill(phase: phase)
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
                     .id(phase.key)

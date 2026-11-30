@@ -42,10 +42,13 @@ final class Controller: ObservableObject {
     @Published private(set) var openingTab = false { didSet { syncPill() } }
 
     let meter = AudioMeter()
-    private let store: Store
+    let store: Store
     private let bridge = Bridge()
     private let hotkey = Hotkey()
     private var overlay: OverlayWindow?
+    private var notch: NotchWindow?
+    /// The notch island shows status instead of the bottom pill.
+    @Published private(set) var islandActive = false
     private var targetApp: NSRunningApplication?
     private var startedAt: Date?
     private var startedByThisPress = false
@@ -69,6 +72,11 @@ final class Controller: ObservableObject {
             Task { @MainActor in self?.store.purge(olderThanDays: Prefs.retentionDays) }
         }
         overlay = OverlayWindow(controller: self)
+        notch = NotchWindow(controller: self)
+        updateIsland()
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.notch?.place(); self?.updateIsland() }
+        }
 
         bridge.onConnectionChange = { [weak self] up in self?.connected = up }
         bridge.onMessage = { [weak self] m in self?.handle(m) }
@@ -214,6 +222,17 @@ final class Controller: ObservableObject {
         Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
     }
 
+    /// The island is used when it is on and the mouse is on the notch screen.
+    /// Elsewhere, for example on an external display, the bottom pill shows.
+    private func updateIsland() {
+        guard let notch, notch.available, let screen = NotchGeometry.notchScreen else {
+            if islandActive { islandActive = false }
+            return
+        }
+        let onIt = NSMouseInRect(NSEvent.mouseLocation, screen.frame, false)
+        if islandActive != onIt { islandActive = onIt }
+    }
+
     func start() {
         guard connected else { return fail("Chrome extension not connected") }
         let front = NSWorkspace.shared.frontmostApplication
@@ -221,6 +240,7 @@ final class Controller: ObservableObject {
         pendingStop = false
         flash = nil
         overlay?.reposition()
+        updateIsland()
         openingTab = false
         state = .starting
         sid = UUID().uuidString

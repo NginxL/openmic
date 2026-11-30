@@ -9,6 +9,7 @@ enum Key {
     static let sounds = "sounds"
     static let showPill = "showPill"
     static let showStartingPill = "showStartingPill"
+    static let notchIsland = "notchIsland"
     static let autoPaste = "autoPaste"
     static let restoreClipboard = "restoreClipboard"
     static let maxMinutes = "maxMinutes"
@@ -20,13 +21,14 @@ enum Prefs {
     static let d = UserDefaults.standard
     static func register() {
         d.register(defaults: [
-            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false,
+            Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: true,
             Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
         ])
     }
     static var sounds: Bool { d.bool(forKey: Key.sounds) }
     static var showPill: Bool { d.bool(forKey: Key.showPill) }
     static var showStartingPill: Bool { d.bool(forKey: Key.showStartingPill) }
+    static var notchIsland: Bool { d.bool(forKey: Key.notchIsland) }
     static var autoPaste: Bool { d.bool(forKey: Key.autoPaste) }
     static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
     static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
@@ -101,6 +103,7 @@ struct GeneralPane: View {
     @AppStorage(Key.sounds) private var sounds = true
     @AppStorage(Key.showPill) private var showPill = true
     @AppStorage(Key.showStartingPill) private var showStartingPill = false
+    @AppStorage(Key.notchIsland) private var notchIsland = true
     @AppStorage(Key.autoPaste) private var autoPaste = true
     @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
     @AppStorage(Key.maxMinutes) private var maxMinutes = 4
@@ -142,6 +145,7 @@ struct GeneralPane: View {
                 Toggle("Show floating pill", isOn: $showPill)
                 Toggle("Show \"Starting mic\" before recording", isOn: $showStartingPill)
                     .disabled(!showPill)
+                Toggle("Use the notch on MacBook screens (experimental)", isOn: $notchIsland)
             }
             Section("Output") {
                 Toggle("Paste into the active app", isOn: $autoPaste)
