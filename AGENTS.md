@@ -34,4 +34,5 @@ App to extension: `{cmd: start|stop|cancel, sid}`. Extension to app: `{event: op
 - Public repo: no personal data, keys or local paths in commits.
 
 ## Releases
-Bump the version in `mac/build.sh` and `extension/manifest.json`, move CHANGELOG "Unreleased" to the new version, tag `vX.Y.Z`, and `gh release create --prerelease` with `scripts/make-dmg.sh` output and the extension zip. The DMG app already contains the extension. `scripts/get.sh` needs a `.dmg` asset on the newest release.
+1. In a PR, bump the version in `mac/build.sh` and `extension/manifest.json`, and move CHANGELOG "Unreleased" to `## [X.Y.Z] - date`.
+2. After the owner merges it: `git checkout main && git pull`, then `scripts/release.sh X.Y.Z`. It checks the versions, builds the DMG and the extension zip, tags and creates a pre-release with both. `scripts/get.sh` and the website read the newest release's DMG.
