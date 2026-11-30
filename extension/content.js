@@ -45,12 +45,10 @@ if (!window.__dictateV2) {
     const btn = find(SEL.startLabel);
     if (!btn) return { error: 'Mic button not found', labels: labels() };
     before = text();
-    await jitter();
+    // No jitter and no setTimeout polling here: Chrome throttles timers in the hidden tab
+    // to about 1 s, which delayed the pill. A MutationObserver fires at once.
     btn.click();
-    for (let i = 0; i < 20; i++) {
-      await sleep(150);
-      if (isRecording()) return { state: 'recording' };
-    }
+    if (await until(isRecording, 3000)) return { state: 'recording' };
     return { error: 'Recording did not start. Check the mic permission for chatgpt.com', labels: labels() };
   }
 
