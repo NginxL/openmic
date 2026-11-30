@@ -103,7 +103,8 @@ final class Controller: ObservableObject {
             }
         }
 
-        if !axTrusted { requestAccessibility() }
+        // On first run the setup window asks for Accessibility as step 1.
+        if !axTrusted && OnboardingWindow.done { requestAccessibility() }
         // Pick up the permission once granted, without a relaunch.
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in

@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  /* 660x420 DMG window. Icons are placed by make-dmg.sh at (165,190) and (495,190). */
+  html,body{margin:0;width:660px;height:420px;overflow:hidden}
+  body{font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;color:#1d1d1f;
+    background:radial-gradient(circle at 50% 0%,#ece7ff 0%,#f7f7f9 55%)}
+  h1{position:absolute;top:34px;left:0;right:0;text-align:center;margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+  .arrow{position:absolute;left:258px;top:172px;width:144px;height:36px}
+  .help{position:absolute;left:40px;right:40px;bottom:26px;padding:14px 16px;border-radius:12px;
+    background:rgba(255,255,255,.75);border:1px solid #e2e2e8;font-size:12px;line-height:1.5;color:#46464d}
+  .help b{color:#1d1d1f}
+  code{font:11.5px ui-monospace,"SF Mono",Menlo,monospace;background:#f0eefb;color:#4b2fd6;padding:2px 6px;border-radius:5px;white-space:nowrap}
+</style></head><body>
+  <h1>Drag OpenMic into Applications</h1>
+  <svg class="arrow" viewBox="0 0 144 36" fill="none" stroke="#7c5cff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 18h128M120 6l14 12-14 12"/>
+  </svg>
+  <div class="help">
+    <b>First launch blocked?</b> OpenMic is free and not notarized by Apple. Open <b>System Settings › Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>.
+    Or run in Terminal: <code>xattr -dr com.apple.quarantine /Applications/OpenMic.app</code>
+  </div>
+</body></html>

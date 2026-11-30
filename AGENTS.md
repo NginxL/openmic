@@ -12,6 +12,7 @@ Free push-to-talk dictation for macOS. A Swift menu bar app owns the hotkey, the
 - `mac/Sources/OpenMic/Controller.swift`: state machine (idle, starting, recording, transcribing). Start here for behavior changes.
 - `Bridge.swift`: WebSocket server. Pins the first extension origin. `Hotkey.swift`: key monitor. `Paster.swift`: clipboard and Cmd+V.
 - `Overlay.swift`: floating pill. `Views.swift`: panel and History. `Settings.swift`: preferences, `Key` and `Prefs`.
+- `Onboarding.swift`: first-run setup window with live checks, and the copy of the bundled extension in `~/Library/Application Support/openmic/Chrome Extension`.
 - `Store.swift`: history JSON and stats. `Snapshots.swift`: README screenshot mode.
 
 ## Protocol
@@ -19,6 +20,8 @@ App to extension: `{cmd: start|stop|cancel, sid}`. Extension to app: `{event: op
 
 ## Commands
 - `mac/build.sh`: build, sign with "OpenMic Local", install to `~/Applications/OpenMic.app`. Run `mac/make-cert.sh` once per machine first.
+- `scripts/make-dmg.sh`: build `dist/OpenMic-<version>.dmg` with the drag-to-Applications window. Finder asks once for Automation access.
+- `scripts/get.sh`: the curl one-line installer users run. It reads the newest release's DMG.
 - `scripts/screenshots.sh`: regenerate `docs/screenshots` with sample data.
 - Check JS with `node --check extension/*.js`. There are no automated tests. Verify with one real dictation.
 
@@ -31,4 +34,4 @@ App to extension: `{cmd: start|stop|cancel, sid}`. Extension to app: `{event: op
 - Public repo: no personal data, keys or local paths in commits.
 
 ## Releases
-Bump the version in `mac/build.sh` and `extension/manifest.json`, move CHANGELOG "Unreleased" to the new version, tag `vX.Y.Z`, and `gh release create --prerelease` with the app zip (`ditto -c -k --norsrc --noextattr --keepParent`) and the extension zip.
+Bump the version in `mac/build.sh` and `extension/manifest.json`, move CHANGELOG "Unreleased" to the new version, tag `vX.Y.Z`, and `gh release create --prerelease` with `scripts/make-dmg.sh` output and the extension zip. The DMG app already contains the extension. `scripts/get.sh` needs a `.dmg` asset on the newest release.
