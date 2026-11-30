@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Setup window on first launch. Four steps turn green on their own: Accessibility, the Chrome extension, ChatGPT and a first dictation. Reopen it from the menu bar panel while the extension is offline.
+- The app ships the Chrome extension and copies it to `~/Library/Application Support/openmic/Chrome Extension`, so there is one download.
+- DMG release with a drag-to-Applications window that explains the first-launch block. Build it with `scripts/make-dmg.sh`.
+- One-line installer: `curl -fsSL https://raw.githubusercontent.com/oddvectors/openmic/main/scripts/get.sh | sh`.
+
 ## [0.6.0] - 2026-11-30
 
 ### Changed

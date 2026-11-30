@@ -54,7 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A launch from the Dock, Finder or Spotlight opens the window at once.
         // A launch at login stays quietly in the menu bar.
         if !launchedAtLogin, Snapshots.dir == nil {
-            Task { @MainActor in HistoryWindow.shared.show() }
+            Task { @MainActor in
+                if OnboardingWindow.done { HistoryWindow.shared.show() } else { OnboardingWindow.shared.show() }
+            }
         }
         DistributedNotificationCenter.default().addObserver(forName: AppDelegate.showNote, object: nil, queue: .main) { _ in
             Task { @MainActor in HistoryWindow.shared.show() }

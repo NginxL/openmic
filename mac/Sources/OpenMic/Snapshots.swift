@@ -35,6 +35,10 @@ enum Snapshots {
         shot("history", width: 1000, height: 800, radius: 10) { HistoryView() }
         shot("history-wide", width: 1800, height: 1050, radius: 10) { HistoryView() }
         shot("settings-general", width: 500, height: 640, radius: 10) { GeneralPane() }
+        // Setup window with step 1 done and step 2 active.
+        ctl.connected = false
+        shot("onboarding", width: 560, radius: 10) { OnboardingView(close: {}) }
+        ctl.connected = true
 
         let phases: [(String, PillPhase)] = [
             ("pill-standby", .standby(openingTab: false)),

@@ -92,6 +92,16 @@ The menu bar app owns the hotkey, the pill, pasting and history. The extension i
 
 ## Install
 
+**Download.** Get the DMG from the [latest release](https://github.com/oddvectors/openmic/releases/latest) and drag OpenMic into Applications. OpenMic is not notarized, so macOS blocks the first launch. Open System Settings › Privacy & Security and click Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/OpenMic.app`. A setup window then walks you through the Chrome extension and ChatGPT.
+
+**Terminal.** This installs the latest release without the first-launch block:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/oddvectors/openmic/main/scripts/get.sh | sh
+```
+
+**From source:**
+
 ```sh
 git clone https://github.com/oddvectors/openmic.git
 cd openmic

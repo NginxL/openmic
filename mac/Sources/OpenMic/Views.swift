@@ -142,6 +142,8 @@ struct HeroCard: View {
         case .idle where !ctl.connected:
             Text("Waiting for Chrome").font(.system(size: 15, weight: .semibold))
             Text("Open chatgpt.com in Chrome with the extension on.").font(.caption).foregroundStyle(.secondary)
+            Button("Open setup guide") { OnboardingWindow.shared.show() }
+                .buttonStyle(.link).font(.caption)
         case .idle:
             Text("Ready to dictate").font(.system(size: 15, weight: .semibold))
             HStack(spacing: 4) {

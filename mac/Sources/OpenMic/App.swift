@@ -13,7 +13,12 @@ struct OpenMicApp: App {
         let s = Store()
         _store = StateObject(wrappedValue: s)
         HistoryWindow.shared.store = s
-        _ctl = StateObject(wrappedValue: Controller(store: s))
+        let c = Controller(store: s)
+        _ctl = StateObject(wrappedValue: c)
+        OnboardingWindow.shared.ctl = c
+        // People who already dictated set up before this window existed.
+        if !s.entries.isEmpty { OnboardingWindow.done = true }
+        ExtensionFiles.sync()
     }
 
     var body: some Scene {
