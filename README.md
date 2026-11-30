@@ -10,10 +10,13 @@
 </p>
 
 <p align="center">
-  <a href="https://oddvectors.github.io/openmic/"><b>Website</b></a> ·
-  <a href="https://github.com/oddvectors/openmic/releases/latest"><b>Download</b></a> ·
-  <a href="https://oddvectors.github.io/openmic/#install">Install guide</a> ·
-  <a href="https://oddvectors.github.io">More from OddVectors</a>
+  <a href="https://github.com/oddvectors/openmic/releases/latest"><img alt="Download for macOS" src="https://img.shields.io/badge/Download_for_macOS-6a45ff?style=for-the-badge&logo=apple&logoColor=white"></a>
+  &nbsp;
+  <a href="https://oddvectors.github.io/openmic/"><img alt="Visit the website" src="https://img.shields.io/badge/Website-24292f?style=for-the-badge&logo=safari&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://oddvectors.github.io/openmic/#install">Install guide</a> · <a href="https://oddvectors.github.io">More from OddVectors</a>
 </p>
 
 <p align="center">
@@ -21,7 +24,7 @@
   <img alt="Swift 5.10+" src="https://img.shields.io/badge/Swift-5.10%2B-orange">
   <img alt="Chrome MV3" src="https://img.shields.io/badge/Chrome-MV3-blue">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green">
-  <img alt="Status pre-release" src="https://img.shields.io/badge/status-pre--release-yellow">
+  <a href="https://github.com/oddvectors/openmic/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/oddvectors/openmic?include_prereleases&label=release&color=6a45ff"></a>
 </p>
 
 ---
