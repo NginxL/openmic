@@ -42,6 +42,8 @@ final class IslandModel: ObservableObject {
 enum IslandLayout {
     static let shoulder: CGFloat = 6
     static let ear: CGFloat = 34
+    /// Wider ears while recording: timer on the left, waveform on the right.
+    static let recordingEar: CGFloat = 62
     static let bulge: CGFloat = 5
     static let hoverWidth: CGFloat = 400
     static let previewWidth: CGFloat = 330
@@ -84,6 +86,7 @@ enum IslandLayout {
         case .none: return CGSize(width: base, height: n.height)
         case .pressed: return CGSize(width: base + 2 * bulge, height: n.height + bulge)
         case .done: return CGSize(width: max(previewWidth, base + 2 * ear), height: n.height + 30)
+        case .recording: return CGSize(width: base + 2 * recordingEar, height: n.height)
         default: return CGSize(width: base + 2 * ear, height: n.height)
         }
     }
@@ -93,7 +96,7 @@ enum IslandLayout {
 
 /// A borderless panel over the notch. It ignores the mouse until the cursor enters the island,
 /// so menu bar items keep working. It never takes focus, so Stop still pastes into the app in front.
-/// On a screen without a notch it sits over a virtual notch at the top center.
+/// One per display. On a display without a notch it sits over a virtual notch at the top center.
 @MainActor
 final class NotchWindow {
     static let panelSize = NSSize(width: 640, height: 260)
@@ -106,8 +109,9 @@ final class NotchWindow {
     private var monitors: [Any] = []
     private var collapse: DispatchWorkItem?
 
-    init(controller: Controller) {
+    init(controller: Controller, screen: NSScreen) {
         ctl = controller
+        self.screen = screen
         panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.panelSize),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -122,10 +126,6 @@ final class NotchWindow {
             .environmentObject(controller.store).environmentObject(model)
         panel.contentView = FirstClickHostingView(rootView: root)
         place()
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.place() }
-        }
         let onMove: (NSEvent) -> Void = { [weak self] _ in Task { @MainActor in self?.track() } }
         if let g = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved], handler: onMove) { monitors.append(g) }
         if let l = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved], handler: { onMove($0); return $0 }) {
@@ -133,17 +133,8 @@ final class NotchWindow {
         }
     }
 
-    /// Moves the island to the screen under the mouse. Called when dictation starts.
-    func follow() {
-        let s = NotchGeometry.screenUnderMouse()
-        if s != screen { place(on: s) }
-    }
-
-    func place(on target: NSScreen? = nil) {
-        guard Prefs.notchIsland, let s = target ?? screen ?? NotchGeometry.screenUnderMouse() else {
-            panel.orderOut(nil); return
-        }
-        screen = s
+    private func place() {
+        guard let s = screen else { return }
         let r = NotchGeometry.island(of: s)
         notchRect = r
         if model.notch != r.size { model.notch = r.size }
@@ -151,6 +142,12 @@ final class NotchWindow {
         panel.setFrame(NSRect(x: r.midX - size.width / 2, y: s.frame.maxY - size.height,
                               width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+    }
+
+    deinit {
+        monitors.forEach(NSEvent.removeMonitor)
+        let p = panel
+        DispatchQueue.main.async { p.orderOut(nil) }
     }
 
     /// Hover area in screen coordinates: the notch at rest, the open island while hovering.
@@ -165,13 +162,7 @@ final class NotchWindow {
     }
 
     private func track() {
-        guard Prefs.notchIsland else { return }
         let mouse = NSEvent.mouseLocation
-        // An idle island follows the mouse to another screen, so hover works there too.
-        if !model.hovering, IslandLayout.ears(ctl) == .none,
-           let s = NotchGeometry.screenUnderMouse(), s != screen {
-            place(on: s)
-        }
         guard let r = notchRect, let rect = hoverRect() else { return }
         // Heading for a menu bar item beside the notch: close at once so the click goes through.
         let inMenuBar = mouse.y >= r.minY && (mouse.x < r.minX - 6 || mouse.x > r.maxX + 6)
@@ -262,7 +253,8 @@ struct NotchIsland: View {
                 IslandShape(bottomRadius: hovering ? 22 : (ears == .done ? 16 : 10))
                     .fill(Color.black)
                     // The mic glow: a red halo that brightens with the voice.
-                    .shadow(color: .red.opacity(hovering ? 0 : 0.15 + 0.6 * level), radius: 4 + 10 * level, y: 2)
+                    .shadow(color: .red.opacity(hovering || ears != .recording ? 0 : 0.45 + 0.55 * level), radius: 8 + 16 * level, y: 4)
+                    .shadow(color: .red.opacity(hovering || ears != .recording ? 0 : 0.35 * level), radius: 30, y: 10)
                     .shadow(color: .black.opacity(hovering ? 0.45 : 0), radius: 18, y: 8)
                     .overlay(alignment: .bottom) { glowLine }
                     .opacity(atRest ? 0 : 1)
@@ -296,7 +288,7 @@ struct NotchIsland: View {
     private var glowLine: some View {
         Capsule()
             .fill(LinearGradient(colors: [.red.opacity(0), .red, .red.opacity(0)], startPoint: .leading, endPoint: .trailing))
-            .frame(width: max(0, (size.width - 40) * (0.25 + 0.75 * level)), height: 1.5)
+            .frame(width: max(0, (size.width - 40) * (0.35 + 0.65 * level)), height: 2)
             .opacity(ears == .recording && !hovering ? 0.4 + 0.6 * level : 0)
             .padding(.bottom, 1)
             .animation(.easeOut(duration: 0.12), value: level)
@@ -305,12 +297,25 @@ struct NotchIsland: View {
     /// The notch row. The middle stays empty: nothing can draw in the cutout.
     private var earRow: some View {
         HStack(spacing: 0) {
-            ZStack { indicator }.frame(width: IslandLayout.ear)
+            HStack(spacing: 6) { indicator; timer }.frame(width: earWidth)
             Spacer(minLength: 0)
-            ZStack { rightEar }.frame(width: IslandLayout.ear)
+            ZStack { rightEar }.frame(width: earWidth)
         }
         .padding(.horizontal, IslandLayout.shoulder)
         .opacity(ears == .none || ears == .pressed ? 0 : 1)
+    }
+
+    private var earWidth: CGFloat { ears == .recording ? IslandLayout.recordingEar : IslandLayout.ear }
+
+    @ViewBuilder private var timer: some View {
+        if ears == .recording, case .recording(let since) = ctl.state {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                Text(Format.clock(ctx.date.timeIntervalSince(since)))
+                    .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            .transition(.opacity)
+        }
     }
 
     /// One indicator that morphs: red dot while recording, wave while transcribing, check when done.
@@ -330,15 +335,12 @@ struct NotchIsland: View {
         }
     }
 
-    /// The app the transcript goes to.
+    /// The live waveform while recording: proof the mic hears you.
     @ViewBuilder private var rightEar: some View {
-        switch ears {
-        case .recording, .transcribing:
-            if let icon = ctl.targetApp?.icon {
-                Image(nsImage: icon).resizable().interpolation(.high).frame(width: 16, height: 16)
-                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
-            }
-        default: EmptyView()
+        if ears == .recording {
+            LiveBars(levels: Array(meter.levels.suffix(9)).map { min(1, sqrt($0) * 1.2) }, height: 18, color: .white)
+                .scaleEffect(0.8)
+                .transition(.opacity)
         }
     }
 
@@ -390,9 +392,6 @@ private struct HoverPanel: View {
                 Text(Format.clock(ctx.date.timeIntervalSince(since))).monospacedDigit()
             }
             LiveBars(levels: Array(meter.levels.suffix(12)), height: 20)
-            if let app = ctl.targetApp {
-                AppBadge(app: app)
-            }
         case .transcribing:
             ThinkingBars()
             Text("Transcribing")
@@ -466,18 +465,6 @@ private struct IslandHistoryRow: View {
         }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(.easeOut(duration: 0.12)) { over = h } }
-    }
-}
-
-/// Icon and name of the app the transcript goes to.
-private struct AppBadge: View {
-    let app: NSRunningApplication
-    var body: some View {
-        HStack(spacing: 5) {
-            if let icon = app.icon { Image(nsImage: icon).resizable().frame(width: 14, height: 14) }
-            Text(app.localizedName ?? "").font(.system(size: 11, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5)).lineLimit(1)
-        }
     }
 }
 

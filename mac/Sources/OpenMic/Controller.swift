@@ -46,10 +46,10 @@ final class Controller: ObservableObject {
     private let bridge = Bridge()
     private let hotkey = Hotkey()
     private var overlay: OverlayWindow?
-    private var notch: NotchWindow?
+    private var notches: [NotchWindow] = []
     /// The notch island shows status instead of the bottom pill.
     @Published private(set) var islandActive = false
-    /// The app the transcript will be pasted into. The notch island shows its icon.
+    /// The app the transcript will be pasted into.
     @Published private(set) var targetApp: NSRunningApplication?
     private var startedAt: Date?
     private var startedByThisPress = false
@@ -73,10 +73,13 @@ final class Controller: ObservableObject {
             Task { @MainActor in self?.store.purge(olderThanDays: Prefs.retentionDays) }
         }
         overlay = OverlayWindow(controller: self)
-        notch = NotchWindow(controller: self)
-        updateIsland()
+        syncNotches()
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.notches = []; self?.syncNotches() }
+        }
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.notch?.place(); self?.updateIsland() }
+            Task { @MainActor in self?.syncNotches() }
         }
 
         bridge.onConnectionChange = { [weak self] up in self?.connected = up }
@@ -223,10 +226,11 @@ final class Controller: ObservableObject {
         Paster.paste(text, into: Paster.lastExternalApp, restore: Prefs.restoreClipboard)
     }
 
-    /// The island is used when it is on and the mouse is on the notch screen.
-    /// Elsewhere, for example on an external display, the bottom pill shows.
-    private func updateIsland() {
-        let on = notch != nil && Prefs.notchIsland
+    /// One island per display while the setting is on.
+    private func syncNotches() {
+        let on = Prefs.notchIsland
+        if on, notches.isEmpty { notches = NSScreen.screens.map { NotchWindow(controller: self, screen: $0) } }
+        if !on, !notches.isEmpty { notches = [] }
         if islandActive != on { islandActive = on }
     }
 
@@ -249,8 +253,6 @@ final class Controller: ObservableObject {
         pendingStop = false
         flash = nil
         overlay?.reposition()
-        notch?.follow()
-        updateIsland()
         openingTab = false
         state = .starting
         sid = UUID().uuidString
