@@ -113,7 +113,9 @@ final class Controller: ObservableObject {
     private func syncPill() {
         guard Prefs.showPill else { pillPhase = nil; return }
         switch state {
-        case .starting: pillPhase = .standby(openingTab: openingTab)
+        // "Starting mic" is hidden by default so the pill appears only once recording starts.
+        // "Opening ChatGPT" always shows: it takes seconds and the user needs to know why.
+        case .starting: pillPhase = openingTab || Prefs.showStartingPill ? .standby(openingTab: openingTab) : nil
         case .recording(let since): pillPhase = .listening(since: since)
         case .transcribing: pillPhase = .transcribing
         case .idle, .failed: pillPhase = flash
