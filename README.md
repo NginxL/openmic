@@ -45,17 +45,18 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 - **One key.** Tap Right Option to start and stop, or hold it to talk. Esc cancels. Right Command or Fn work too.
 - **Pastes for you.** The transcript goes into the app you were using when you started.
 - **Floating status pill.** A live mic waveform while recording, a wave while ChatGPT transcribes, then "Pasted".
-- **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps.
+- **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps. Deleting a transcript offers Undo, and Clear history removes the last 24 hours, the last 7 days or everything.
 - **Health check.** The menu bar panel warns when the ChatGPT tab is missing, asleep or logged out, with a one-click fix.
 - **Dictionary.** Fix words ChatGPT gets wrong, such as names and product terms, and add shortcuts: say "my email" and your address is typed.
-- **Settings.** Appearance, launch at login, hotkey, auto-stop length, sounds, paste or copy only, clipboard restore and history retention.
+- **Enter to finish.** Optional: while recording, Return stops and pastes, and the app you type in does not receive it.
+- **Zoom.** ⌘= and ⌘− scale the main window from 80% to 150%. ⌘0 resets.
 - **Rate limits.** One tab, randomized click timing, at least 3 seconds between dictations and at most 60 per hour.
 
 ## Screenshots
 
 **Floating status pill.** It appears at the bottom of the screen while you dictate.
 
-| Building connection | Listening | Transcribing | Pasted |
+| Starting mic | Listening | Transcribing | Pasted |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/pill-standby.png" height="64" alt="Standby pill"> | <img src="docs/screenshots/pill-listening.png" height="64" alt="Listening pill"> | <img src="docs/screenshots/pill-transcribing.png" height="64" alt="Transcribing pill"> | <img src="docs/screenshots/pill-pasted.png" height="64" alt="Pasted pill"> |
 
@@ -67,7 +68,7 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 
 <img src="docs/screenshots/history-wide.png" width="900" alt="OpenMic dashboard in a wide window">
 
-**Settings**
+**Settings.** Five pages in the main window. General holds the dictation key, Enter and Esc behavior, pasting and sounds.
 
 <img src="docs/screenshots/settings-general.png" width="760" alt="Settings in the main window">
 
@@ -96,7 +97,6 @@ The menu bar app owns the hotkey, the pill, pasting and history. The extension i
 ## Requirements
 
 - macOS 14 Sonoma or later. Developed on Apple Silicon.
-- Xcode Command Line Tools: `xcode-select --install`.
 - Google Chrome, or another Chromium browser that supports Manifest V3 extensions.
 - A ChatGPT account with voice dictation in the web app. Free accounts work.
 
@@ -112,7 +112,7 @@ The menu bar app owns the hotkey, the pill, pasting and history. The extension i
 curl -fsSL https://raw.githubusercontent.com/oddvectors/openmic/main/scripts/get.sh | sh
 ```
 
-**From source:**
+**From source.** Needs the Xcode Command Line Tools: `xcode-select --install`.
 
 ```sh
 git clone https://github.com/oddvectors/openmic.git
@@ -142,7 +142,10 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Shift + dictation key | Paste the last transcript again. |
 | Dictation key with another key | Treated as typing, so the recording is cancelled. |
 | Click the menu bar waveform | Status, stats, recent transcripts. |
-| Click the app icon | Open History. |
+| Return while recording | Stop and paste, when "Enter stops and pastes" is on. |
+| Click the app icon | Open the dashboard. |
+| ⌘, | Open Settings in the dashboard window. |
+| ⌘= / ⌘− / ⌘0 | Zoom the dashboard in, out, or back to 100%. |
 
 `⌘⇧1` in Chrome also toggles dictation. Without the app running, it copies the transcript to the clipboard. Clicking the extension's toolbar icon opens a popup with the health check and a Start dictation button.
 
@@ -158,11 +161,13 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Enter stops and pastes | On, Off | Off |
 | Play sounds | On, Off | On |
 | Show floating pill | On, Off | On |
+| Pill position | Bottom center, left or right, Top center | Bottom center |
+| Show status in the notch (experimental) | On, Off | Off |
 | Paste into the active app | On, Off (copy only) | On |
 | Restore clipboard after pasting | On, Off | On |
 | Keep transcripts | Forever, 1, 7, 30, 90 days | Forever |
 
-Settings open inside the main window: click Settings at the bottom of the sidebar, the gear in the toolbar, or press ⌘,. The Dictionary page is one list of "When I say" and "Type" pairs. Each phrase is replaced wherever it appears, matching whole words and ignoring case. Saying only the phrase types just the replacement.
+Settings open inside the main window. Click Settings at the bottom of the sidebar or the gear in the toolbar, or press ⌘,. The Dictionary page is one list of "When I say" and "Type" pairs. Each phrase is replaced wherever it appears, matching whole words and ignoring case. Saying only the phrase types just the replacement.
 
 ## Privacy
 
@@ -203,16 +208,16 @@ install.sh        first-time setup
 ```sh
 mac/build.sh             # rebuild and reinstall the app
 scripts/screenshots.sh   # regenerate docs/screenshots with sample data
-(cd mac && swift test)  # run unit tests
+(cd mac && swift test)   # run unit tests
 ```
 
-`scripts/screenshots.sh` backs up your history, loads sample transcripts, runs the app in snapshot mode (`DICTATE_SNAPSHOTS=<dir>`), and restores your history.
+`scripts/screenshots.sh` backs up your history, loads sample transcripts, runs the app in snapshot mode (`OPENMIC_SNAPSHOTS=<dir>`), and restores your history and preferences.
 
 After editing the extension, click the reload icon on its card in `chrome://extensions` and reload the ChatGPT tab.
 
 ## Roadmap
 
-- Notarized builds, so no local build step is needed.
+- Notarized builds, so macOS does not block the first launch.
 - Optional local Whisper engine as a fallback when ChatGPT is unavailable.
 - Text cleanup pass for filler words.
 - Keyboard shortcut recorder for any key.
@@ -223,26 +228,4 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-```
-MIT License
-
-Copyright (c) 2026 Qazi Abubakar
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+MIT. See [LICENSE](LICENSE).
