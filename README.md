@@ -153,13 +153,14 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Dictation key | Right Option, Right Command, Fn | Right Option |
 | Stop automatically after | 1, 2, 4, 8 minutes | 4 minutes |
 | Esc also cancels while transcribing | On, Off | Off |
+| Enter stops and pastes | On, Off | Off |
 | Play sounds | On, Off | On |
 | Show floating pill | On, Off | On |
 | Paste into the active app | On, Off (copy only) | On |
 | Restore clipboard after pasting | On, Off | On |
 | Keep transcripts | Forever, 1, 7, 30, 90 days | Forever |
 
-The Dictionary tab is one list of "When I say" and "Type" pairs. Each phrase is replaced wherever it appears, matching whole words and ignoring case. Saying only the phrase types just the replacement.
+Settings open inside the main window: click Settings at the bottom of the sidebar, the gear in the toolbar, or press ⌘,. The Dictionary page is one list of "When I say" and "Type" pairs. Each phrase is replaced wherever it appears, matching whole words and ignoring case. Saying only the phrase types just the replacement.
 
 ## Privacy
 
@@ -172,7 +173,7 @@ The Dictionary tab is one list of "When I say" and "Type" pairs. Each phrase is 
 
 | Symptom | Fix |
 |---|---|
-| Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. After reinstalling the extension, its ID changes: click Reset next to Trusted extension in Settings › About. |
+| Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. After reinstalling the extension, its ID changes: click Reset next to Trusted extension in Settings › General. |
 | Hotkey does nothing | Grant Accessibility in System Settings › Privacy & Security › Accessibility. If an old Dictate or OpenMic entry exists, remove it and add `~/Applications/OpenMic.app`. |
 | "Mic button not found" | ChatGPT changed its page. The extension's service worker console lists every button label. Update [`extension/selectors.js`](extension/selectors.js). |
 | Text is not pasted | Check Accessibility, and check that the cursor was in a text field when you started. The transcript is also on the clipboard and in History. |

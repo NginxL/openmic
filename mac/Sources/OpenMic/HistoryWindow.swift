@@ -9,12 +9,15 @@ final class HistoryWindow: NSObject, NSWindowDelegate {
     /// Default width. The compact layout is designed for it.
     static let width: CGFloat = 1000
     var store: Store?
+    var ctl: Controller?
     private var window: NSWindow?
 
-    func show() {
-        guard let store else { return }
+    /// Opens the window. With `settings`, it opens on that settings page.
+    func show(settings: SettingsPage? = nil) {
+        guard let store, let ctl else { return }
+        if let settings { MainNav.shared.page = settings }
         if window == nil {
-            let host = NSHostingController(rootView: HistoryView().environmentObject(store))
+            let host = NSHostingController(rootView: HistoryView().environmentObject(store).environmentObject(ctl))
             host.sceneBridgingOptions = [.toolbars, .title]
             let w = NSWindow(contentViewController: host)
             w.title = "OpenMic"

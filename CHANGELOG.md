@@ -9,6 +9,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Setting "Enter stops and pastes", off by default. While recording, Return stops and pastes, and the app you type in does not receive it. Shift+Return and other modified Returns pass through.
 - A Clear menu above the history list deletes the last 24 hours, the last 7 days or all history, after one confirmation with the count.
 
+### Changed
+- Settings open inside the main window instead of a separate window. The sidebar has a Settings row at the bottom. In Settings, the sidebar lists General, Dictation, Sounds & indicators, Output, Dictionary, History and About. ⌘, and the gear buttons open it.
+- Permissions and the trusted extension moved from About to General. Restore defaults moved to About. Clear all history moved from Settings to the Clear menu.
+- Pill position and "Starting mic" options show only when the pill is on.
+
 ### Fixed
 - Show more appears only when the 5-line preview hides text. Wide windows no longer show it on short transcripts.
 

@@ -14,6 +14,7 @@ struct OpenMicApp: App {
         _store = StateObject(wrappedValue: s)
         HistoryWindow.shared.store = s
         let c = Controller(store: s)
+        HistoryWindow.shared.ctl = c
         _ctl = StateObject(wrappedValue: c)
         OnboardingWindow.shared.ctl = c
         // People who already dictated set up before this window existed.
@@ -28,9 +29,12 @@ struct OpenMicApp: App {
             Image(systemName: ctl.menuIcon)
         }
         .menuBarExtraStyle(.window)
-
-        Settings {
-            SettingsView().environmentObject(store).environmentObject(ctl)
+        .commands {
+            // Settings live in the main window. ⌘, opens them there.
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { HistoryWindow.shared.show(settings: .general) }
+                    .keyboardShortcut(",")
+            }
         }
     }
 }

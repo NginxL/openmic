@@ -24,7 +24,7 @@ enum Key {
 enum Prefs {
     static let d = UserDefaults.standard
 
-    /// Settings on the General tab. History retention and launch at login are not included.
+    /// Settings that Restore defaults resets. History retention and launch at login are not included.
     static let generalKeys = [
         Key.appearance, Key.hotkey, Key.sounds, Key.showPill, Key.showStartingPill, Key.pillPosition,
         Key.notchIsland, Key.pillWithIsland, Key.islandOnExternal,
@@ -102,39 +102,127 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Settings window
+// MARK: - Settings pages
 
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            GeneralPane().tabItem { Label("General", systemImage: "gearshape") }
-            DictionaryPane().tabItem { Label("Dictionary", systemImage: "character.book.closed") }
-            HistoryPane().tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
-            AboutPane().tabItem { Label("About", systemImage: "info.circle") }
+/// Settings categories, shown in the main window's sidebar in place of the app list.
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case general, dictation, indicators, output, dictionary, history, about
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .general: return "General"
+        case .dictation: return "Dictation"
+        case .indicators: return "Sounds & indicators"
+        case .output: return "Output"
+        case .dictionary: return "Dictionary"
+        case .history: return "History"
+        case .about: return "About"
         }
-        .frame(width: 500)
-        .onAppear { NSApp.activate(ignoringOtherApps: true) }
+    }
+    var symbol: String {
+        switch self {
+        case .general: return "gearshape"
+        case .dictation: return "keyboard"
+        case .indicators: return "capsule"
+        case .output: return "doc.on.clipboard"
+        case .dictionary: return "character.book.closed"
+        case .history: return "clock.arrow.circlepath"
+        case .about: return "info.circle"
+        }
+    }
+
+    @ViewBuilder var view: some View {
+        switch self {
+        case .general: GeneralPane()
+        case .dictation: DictationPane()
+        case .indicators: IndicatorsPane()
+        case .output: OutputPane()
+        case .dictionary: DictionaryPane()
+        case .history: HistoryPane()
+        case .about: AboutPane()
+        }
+    }
+}
+
+/// Which screen the main window shows. nil is the dashboard.
+@MainActor
+final class MainNav: ObservableObject {
+    static let shared = MainNav()
+    @Published var page: SettingsPage?
+}
+
+/// Settings mode of the main window: categories on the left, the chosen page on the right.
+/// The sidebar shows at every window width, since settings pages need less room than history.
+struct SettingsScreen: View {
+    @ObservedObject private var nav = MainNav.shared
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar.frame(width: 230)
+            Divider()
+            if let page = nav.page {
+                page.view
+                    .frame(maxWidth: 640, maxHeight: .infinity, alignment: .top)
+                    .frame(maxWidth: .infinity)
+                    .id(page)
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SidebarRow(title: "Dashboard", on: false) {
+                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            } action: { nav.page = nil }
+            .help("Back to the dashboard")
+            Text("Settings").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.top, 16).padding(.bottom, 4)
+            ForEach(SettingsPage.allCases) { p in
+                SidebarRow(title: p.title, on: nav.page == p) {
+                    Image(systemName: p.symbol).font(.system(size: 13)).foregroundStyle(Brand.violet)
+                } action: { nav.page = p }
+            }
+            Spacer()
+        }
+        .padding(12)
+        .frame(maxHeight: .infinity)
+        .background(Color.primary.opacity(0.025))
+    }
+}
+
+/// One row in either sidebar: icon, title, optional count.
+struct SidebarRow<Icon: View>: View {
+    let title: String
+    var count: Int?
+    let on: Bool
+    @ViewBuilder let icon: () -> Icon
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                icon().frame(width: 20)
+                Text(title).font(.system(size: 13, weight: on ? .semibold : .regular)).lineLimit(1)
+                Spacer()
+                if let count {
+                    Text("\(count)").font(.system(size: 12)).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? Brand.violet.opacity(0.22) : .clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
 struct GeneralPane: View {
+    @EnvironmentObject var ctl: Controller
     @AppStorage(Key.appearance) private var appearance = "system"
-    @AppStorage(Key.hotkey) private var hotkey = HotkeyChoice.rightOption.rawValue
-    @AppStorage(Key.sounds) private var sounds = true
-    @AppStorage(Key.showPill) private var showPill = true
-    @AppStorage(Key.showStartingPill) private var showStartingPill = false
-    @AppStorage(Key.notchIsland) private var notchIsland = false
-    @State private var confirmRestore = false
-    @AppStorage(Key.pillPosition) private var pillPosition = "bottom"
-    @AppStorage(Key.pillWithIsland) private var pillWithIsland = false
-    @AppStorage(Key.islandOnExternal) private var islandOnExternal = false
-    @AppStorage(Key.autoPaste) private var autoPaste = true
-    @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
-    @AppStorage(Key.maxMinutes) private var maxMinutes = 4
-    @AppStorage(Key.escDuringTranscribing) private var escDuringTranscribing = false
-    @AppStorage(Key.enterStops) private var enterStops = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
+    @State private var pinnedID = UserDefaults.standard.string(forKey: Bridge.pinKey)?
+        .replacingOccurrences(of: "chrome-extension://", with: "") ?? "None"
 
     var body: some View {
         Form {
@@ -147,203 +235,17 @@ struct GeneralPane: View {
                 .pickerStyle(.segmented)
                 .onChange(of: appearance) { Prefs.applyAppearance() }
                 Toggle("Launch at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { setLogin($0) }
+                    .onChange(of: launchAtLogin) { _, on in setLogin(on) }
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.orange) }
             }
-            Section("Hotkey") {
-                Picker("Dictation key", selection: $hotkey) {
-                    ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
-                }
-                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
-                    .font(.caption).foregroundStyle(.secondary)
-                if hotkey == HotkeyChoice.fn.rawValue {
-                    Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
-                        .font(.caption).foregroundStyle(.orange)
-                }
-            }
-            Section("Recording") {
-                Picker("Stop automatically after", selection: $maxMinutes) {
-                    ForEach([1, 2, 4, 8], id: \.self) { Text("\($0) min").tag($0) }
-                }
-                Toggle(isOn: $escDuringTranscribing) {
-                    Text("Esc also cancels while transcribing")
-                    Text("Esc always cancels a recording. With this on, it also throws away a transcript that is still on its way.")
-                }
-                Toggle(isOn: $enterStops) {
-                    Text("Enter stops and pastes")
-                    Text("While recording, Return stops and pastes the transcript. Return does not reach the app you are typing in.")
-                }
-                Toggle("Play sounds", isOn: $sounds)
-                Toggle("Show floating pill", isOn: $showPill)
-                Toggle(isOn: $showStartingPill) {
-                    Text("Show \"Starting mic\" before recording")
-                    Text("Shows the pill while ChatGPT turns on the mic. Off: the pill appears once you can speak.")
-                }
-                    .disabled(!showPill)
-                Picker("Pill position", selection: $pillPosition) {
-                    Text("Bottom center").tag("bottom")
-                    Text("Bottom left").tag("bottomLeft")
-                    Text("Bottom right").tag("bottomRight")
-                    Text("Top center").tag("top")
-                }
-                .disabled(!showPill)
-            }
-            Section {
-                Toggle(isOn: $notchIsland) {
-                    HStack(spacing: 8) {
-                        Text("Show status in the notch")
-                        Text("EXPERIMENTAL")
-                            .font(.system(size: 9, weight: .bold)).tracking(0.6)
-                            .foregroundStyle(.orange)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Capsule().fill(Color.orange.opacity(0.15)))
+            Section("Connection and permissions") {
+                LabeledContent("Accessibility") {
+                    if ctl.axTrusted {
+                        Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    } else {
+                        Button("Grant") { ctl.requestAccessibility() }
                     }
                 }
-                if notchIsland {
-                    Toggle(isOn: $islandOnExternal) {
-                    Text("Also use a notch on external displays")
-                    Text("Adds a notch-style island at the top center of other displays.")
-                }
-                    Toggle(isOn: $pillWithIsland) {
-                    Text("Also show the pill while recording")
-                    Text("Useful on big screens where the top edge is out of view.")
-                }
-                }
-            } header: {
-                Text("Notch")
-            } footer: {
-                Text(notchIsland ? "Displays without the notch show the pill."
-                                 : "Shows recording status around the MacBook notch instead of the pill.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Output") {
-                Toggle("Paste into the active app", isOn: $autoPaste)
-                Toggle(isOn: $restoreClipboard) {
-                    Text("Restore my clipboard after pasting")
-                    Text("OpenMic pastes through the clipboard. This puts back what you had copied before.")
-                }
-                    .disabled(!autoPaste)
-                Text(autoPaste ? "The transcript is typed where your cursor is." : "The transcript is only copied. Press ⌘V to paste.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section {
-                HStack {
-                    Spacer()
-                    Button("Restore defaults…") { confirmRestore = true }
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .confirmationDialog("Restore the General settings to their defaults?", isPresented: $confirmRestore) {
-            Button("Restore defaults", role: .destructive) { Prefs.restoreGeneralDefaults() }
-        } message: {
-            Text("History, the dictionary and launch at login stay as they are.")
-        }
-        .frame(height: 640)
-    }
-
-    private func setLogin(_ on: Bool) {
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            loginError = nil
-        } catch {
-            loginError = "Could not change login item: \(error.localizedDescription)"
-            launchAtLogin = SMAppService.mainApp.status == .enabled
-        }
-    }
-}
-
-struct DictionaryPane: View {
-    @ObservedObject private var store = RuleStore.shared
-
-    var body: some View {
-        Form {
-            Section {
-                ForEach($store.rules) { $rule in
-                    HStack(alignment: .top) {
-                        TextField("When I say", text: $rule.from).labelsHidden().frame(width: 150)
-                        Image(systemName: "arrow.right").foregroundStyle(.secondary).padding(.top, 3)
-                        TextField("Type", text: $rule.to, axis: .vertical).labelsHidden().lineLimit(1...4)
-                        Button {
-                            store.rules.removeAll { $0.id == rule.id }
-                        } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).padding(.top, 3)
-                    }
-                }
-                Button("Add") { store.rules.append(Rule(from: "", to: "")) }
-            } header: {
-                HStack {
-                    Text("When I say").frame(width: 150, alignment: .leading)
-                    Text("Type")
-                }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Fix words ChatGPT gets wrong: \"i phone\" → \"iPhone\".")
-                    Text("Add shortcuts for text you type often: \"my email\" → your address.")
-                    Text("Phrases match whole words, ignoring case, anywhere in a transcript. Say only the phrase to type just the replacement.")
-                }
-                .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-        .frame(height: 440)
-    }
-}
-
-struct HistoryPane: View {
-    @EnvironmentObject var store: Store
-    @AppStorage(Key.retentionDays) private var retentionDays = 0
-    @State private var confirmClear = false
-
-    var body: some View {
-        Form {
-            Section {
-                Picker("Keep transcripts", selection: $retentionDays) {
-                    Text("Forever").tag(0)
-                    Text("1 day").tag(1)
-                    Text("7 days").tag(7)
-                    Text("30 days").tag(30)
-                    Text("90 days").tag(90)
-                }
-                .onChange(of: retentionDays) { store.purge(olderThanDays: $0) }
-                Text("Older transcripts are deleted automatically.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section {
-                LabeledContent("Saved transcripts", value: "\(store.entries.count)")
-                LabeledContent("Words", value: store.totalWords.formatted())
-                HStack {
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
-                    Spacer()
-                    Button("Clear all history…", role: .destructive) { confirmClear = true }
-                        .disabled(store.entries.isEmpty)
-                }
-            }
-        }
-        .formStyle(.grouped)
-        .frame(height: 320)
-        .confirmationDialog("Delete all \(store.entries.count) transcripts?", isPresented: $confirmClear) {
-            Button("Delete all", role: .destructive) { store.clear() }
-        } message: {
-            Text("This cannot be undone.")
-        }
-    }
-}
-
-struct AboutPane: View {
-    @EnvironmentObject var ctl: Controller
-    @State private var pinnedID = UserDefaults.standard.string(forKey: Bridge.pinKey)?
-        .replacingOccurrences(of: "chrome-extension://", with: "") ?? "None"
-
-    var body: some View {
-        VStack(spacing: 14) {
-            AppGlyph(size: 64)
-            VStack(spacing: 2) {
-                Text("OpenMic").font(.title2.weight(.semibold))
-                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Form {
                 LabeledContent("Chrome extension") {
                     Label(ctl.connected ? "Connected" : "Offline", systemImage: ctl.connected ? "checkmark.circle.fill" : "xmark.circle")
                         .foregroundStyle(ctl.connected ? .green : .secondary)
@@ -360,17 +262,232 @@ struct AboutPane: View {
                         .help("Use after reinstalling the extension. The next extension to connect is trusted.")
                     }
                 }
-                LabeledContent("Accessibility") {
-                    if ctl.axTrusted {
-                        Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    } else {
-                        Button("Grant") { ctl.requestAccessibility() }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func setLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = nil
+        } catch {
+            loginError = "Could not change login item: \(error.localizedDescription)"
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}
+
+struct DictationPane: View {
+    @AppStorage(Key.hotkey) private var hotkey = HotkeyChoice.rightOption.rawValue
+    @AppStorage(Key.maxMinutes) private var maxMinutes = 4
+    @AppStorage(Key.escDuringTranscribing) private var escDuringTranscribing = false
+    @AppStorage(Key.enterStops) private var enterStops = false
+
+    var body: some View {
+        Form {
+            Section("Hotkey") {
+                Picker("Dictation key", selection: $hotkey) {
+                    ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if hotkey == HotkeyChoice.fn.rawValue {
+                    Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+            Section("Recording") {
+                Picker("Stop automatically after", selection: $maxMinutes) {
+                    ForEach([1, 2, 4, 8], id: \.self) { Text("\($0) min").tag($0) }
+                }
+                Toggle(isOn: $enterStops) {
+                    Text("Enter stops and pastes")
+                    Text("While recording, Return stops and pastes the transcript. Return does not reach the app you are typing in.")
+                }
+                Toggle(isOn: $escDuringTranscribing) {
+                    Text("Esc also cancels while transcribing")
+                    Text("Esc always cancels a recording. With this on, it also throws away a transcript that is still on its way.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct IndicatorsPane: View {
+    @AppStorage(Key.sounds) private var sounds = true
+    @AppStorage(Key.showPill) private var showPill = true
+    @AppStorage(Key.showStartingPill) private var showStartingPill = false
+    @AppStorage(Key.pillPosition) private var pillPosition = "bottom"
+    @AppStorage(Key.notchIsland) private var notchIsland = false
+    @AppStorage(Key.pillWithIsland) private var pillWithIsland = false
+    @AppStorage(Key.islandOnExternal) private var islandOnExternal = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Play sounds", isOn: $sounds)
+            }
+            Section("Floating pill") {
+                Toggle("Show floating pill", isOn: $showPill)
+                if showPill {
+                    Picker("Position", selection: $pillPosition) {
+                        Text("Bottom center").tag("bottom")
+                        Text("Bottom left").tag("bottomLeft")
+                        Text("Bottom right").tag("bottomRight")
+                        Text("Top center").tag("top")
+                    }
+                    Toggle(isOn: $showStartingPill) {
+                        Text("Show \"Starting mic\" before recording")
+                        Text("Shows the pill while ChatGPT turns on the mic. Off: the pill appears once you can speak.")
                     }
                 }
             }
-            .formStyle(.grouped)
+            Section {
+                Toggle(isOn: $notchIsland) {
+                    HStack(spacing: 8) {
+                        Text("Show status in the notch")
+                        Text("EXPERIMENTAL")
+                            .font(.system(size: 9, weight: .bold)).tracking(0.6)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(Color.orange.opacity(0.15)))
+                    }
+                }
+                if notchIsland {
+                    Toggle(isOn: $islandOnExternal) {
+                        Text("Also use a notch on external displays")
+                        Text("Adds a notch-style island at the top center of other displays.")
+                    }
+                    Toggle(isOn: $pillWithIsland) {
+                        Text("Also show the pill while recording")
+                        Text("Useful on big screens where the top edge is out of view.")
+                    }
+                }
+            } header: {
+                Text("Notch")
+            } footer: {
+                Text(notchIsland ? "Displays without the notch show the pill."
+                                 : "Shows recording status around the MacBook notch instead of the pill.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
-        .padding(.top, 20)
-        .frame(height: 340)
+        .formStyle(.grouped)
+    }
+}
+
+struct OutputPane: View {
+    @AppStorage(Key.autoPaste) private var autoPaste = true
+    @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Paste into the active app", isOn: $autoPaste)
+                Toggle(isOn: $restoreClipboard) {
+                    Text("Restore my clipboard after pasting")
+                    Text("OpenMic pastes through the clipboard. This puts back what you had copied before.")
+                }
+                    .disabled(!autoPaste)
+            } footer: {
+                Text(autoPaste ? "The transcript is typed where your cursor is." : "The transcript is only copied. Press ⌘V to paste.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct DictionaryPane: View {
+    @ObservedObject private var store = RuleStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach($store.rules) { $rule in
+                    HStack(alignment: .top) {
+                        TextField("When I say", text: $rule.from).labelsHidden().frame(width: 180)
+                        Image(systemName: "arrow.right").foregroundStyle(.secondary).padding(.top, 3)
+                        TextField("Type", text: $rule.to, axis: .vertical).labelsHidden().lineLimit(1...4)
+                        Button {
+                            store.rules.removeAll { $0.id == rule.id }
+                        } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).padding(.top, 3)
+                    }
+                }
+                Button("Add") { store.rules.append(Rule(from: "", to: "")) }
+            } header: {
+                HStack {
+                    Text("When I say").frame(width: 180, alignment: .leading)
+                    Text("Type")
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Fix words ChatGPT gets wrong: \"i phone\" → \"iPhone\".")
+                    Text("Add shortcuts for text you type often: \"my email\" → your address.")
+                    Text("Phrases match whole words, ignoring case, anywhere in a transcript. Say only the phrase to type just the replacement.")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct HistoryPane: View {
+    @EnvironmentObject var store: Store
+    @AppStorage(Key.retentionDays) private var retentionDays = 0
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Keep transcripts", selection: $retentionDays) {
+                    Text("Forever").tag(0)
+                    Text("1 day").tag(1)
+                    Text("7 days").tag(7)
+                    Text("30 days").tag(30)
+                    Text("90 days").tag(90)
+                }
+                .onChange(of: retentionDays) { _, days in store.purge(olderThanDays: days) }
+            } footer: {
+                Text("Older transcripts are deleted automatically. To delete recent ones, use Clear above the history list.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("Saved transcripts", value: "\(store.entries.count)")
+                LabeledContent("Words", value: store.totalWords.formatted())
+                HStack {
+                    Spacer()
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.fileURL]) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct AboutPane: View {
+    @State private var confirmRestore = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            AppGlyph(size: 64)
+            VStack(spacing: 2) {
+                Text("OpenMic").font(.title2.weight(.semibold))
+                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Button("Restore default settings…") { confirmRestore = true }.padding(.top, 8)
+            Text("History, the dictionary and launch at login stay as they are.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.top, 48)
+        .frame(maxWidth: .infinity)
+        .confirmationDialog("Restore all settings to their defaults?", isPresented: $confirmRestore) {
+            Button("Restore defaults", role: .destructive) { Prefs.restoreGeneralDefaults() }
+        } message: {
+            Text("History, the dictionary and launch at login stay as they are.")
+        }
     }
 }

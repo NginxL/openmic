@@ -42,12 +42,7 @@ struct PanelView: View {
             IconButton(symbol: "arrow.uturn.backward", help: "Paste last transcript (Shift + dictation key)") { ctl.repasteLast() }
                 .disabled(store.entries.isEmpty)
             IconButton(symbol: "clock.arrow.circlepath", help: "History") { openHistory() }
-            SettingsLink {
-                Image(systemName: "gearshape").font(.system(size: 13, weight: .medium))
-                    .frame(width: 28, height: 28).contentShape(Circle())
-            }
-            .buttonStyle(.plain).foregroundStyle(.secondary).help("Settings")
-            .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
+            IconButton(symbol: "gearshape", help: "Settings") { HistoryWindow.shared.show(settings: .general) }
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
     }
@@ -331,6 +326,7 @@ enum Clipboard {
 /// Wide windows get a stats sidebar beside the transcripts; narrow ones stack them.
 struct HistoryView: View {
     @EnvironmentObject var store: Store
+    @ObservedObject private var nav = MainNav.shared
     @State private var query = ""
     /// Show only transcripts dictated into this app. nil shows all.
     @State private var app: String?
@@ -360,6 +356,20 @@ struct HistoryView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        Group {
+            if nav.page != nil {
+                SettingsScreen()
+            } else {
+                dashboard.searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
+            }
+        }
+        .background(.background)
+        .toolbar { toolbar }
+        .navigationTitle(nav.page == nil ? "OpenMic" : "Settings")
+        .frame(minWidth: 760, minHeight: 560)
+    }
+
+    private var dashboard: some View {
         // Compact layout by default. Wide windows get a Mail-style sidebar that filters by app.
         GeometryReader { geo in
             if geo.size.width >= Self.wide {
@@ -372,15 +382,10 @@ struct HistoryView: View {
                 transcripts(wide: false)
             }
         }
-        .background(.background)
         .overlay(alignment: .bottom) {
             if let u = store.undoable { UndoToast(entry: u.entry).padding(.bottom, 20) }
         }
         .animation(.easeOut(duration: 0.2), value: store.undoable?.entry.id)
-        .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
-        .toolbar { toolbar }
-        .navigationTitle("OpenMic")
-        .frame(minWidth: 760, minHeight: 560)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -402,9 +407,10 @@ struct HistoryView: View {
         }
         .separate()
         ToolbarItem {
-            SettingsLink { Label("Settings", systemImage: "gearshape") }
-                .help("Settings")
-                .simultaneousGesture(TapGesture().onEnded { NSApp.activate(ignoringOtherApps: true) })
+            Button { nav.page = nav.page == nil ? .general : nil } label: {
+                Label("Settings", systemImage: nav.page == nil ? "gearshape" : "gearshape.fill")
+            }
+            .help(nav.page == nil ? "Settings" : "Back to the dashboard")
         }
         .separate()
     }
@@ -621,20 +627,27 @@ struct AppSidebar: View {
     @Binding var selection: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                header("Transcripts")
-                row("All transcripts", count: store.entries.count, on: selection == nil) {
-                    Image(systemName: "tray.full.fill").font(.system(size: 13)).foregroundStyle(Brand.violet)
-                } action: { selection = nil }
-                header("Apps").padding(.top, 16)
-                ForEach(appCounts(store), id: \.app) { a in
-                    row(a.app, count: a.count, on: selection == a.app) {
-                        Image(nsImage: AppIcons.icon(for: store.entries.first { $0.app == a.app }?.bundleID))
-                            .resizable().frame(width: 18, height: 18)
-                    } action: { selection = selection == a.app ? nil : a.app }
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    header("Transcripts")
+                    SidebarRow(title: "All transcripts", count: store.entries.count, on: selection == nil) {
+                        Image(systemName: "tray.full.fill").font(.system(size: 13)).foregroundStyle(Brand.violet)
+                    } action: { selection = nil }
+                    header("Apps").padding(.top, 16)
+                    ForEach(appCounts(store), id: \.app) { a in
+                        SidebarRow(title: a.app, count: a.count, on: selection == a.app) {
+                            Image(nsImage: AppIcons.icon(for: store.entries.first { $0.app == a.app }?.bundleID))
+                                .resizable().frame(width: 18, height: 18)
+                        } action: { selection = selection == a.app ? nil : a.app }
+                    }
                 }
+                .padding(12)
             }
+            Divider().opacity(0.5)
+            SidebarRow(title: "Settings", on: false) {
+                Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(.secondary)
+            } action: { MainNav.shared.page = .general }
             .padding(12)
         }
         .background(Color.primary.opacity(0.025))
@@ -643,22 +656,6 @@ struct AppSidebar: View {
     private func header(_ title: String) -> some View {
         Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
             .padding(.horizontal, 10).padding(.bottom, 4)
-    }
-
-    private func row<Icon: View>(_ title: String, count: Int, on: Bool, @ViewBuilder icon: () -> Icon,
-                                 action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                icon().frame(width: 20)
-                Text(title).font(.system(size: 13, weight: on ? .semibold : .regular)).lineLimit(1)
-                Spacer()
-                Text("\(count)").font(.system(size: 12)).foregroundStyle(.secondary).monospacedDigit()
-            }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? Brand.violet.opacity(0.22) : .clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 
