@@ -4,6 +4,33 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
+### Added
+- Zoom for the main window: ⌘= and ⌘− step from 80% to 150% in 10% steps, ⌘0 returns to 100%. A toast shows the level with a Reset button. The level is remembered. Also in the View menu.
+- Undo after deleting a transcript. A toast offers Undo, or ⌘Z, for 6 seconds.
+- Setting "Enter stops and pastes", off by default. While recording, Return stops and pastes, and the app you type in does not receive it. Shift+Return and other modified Returns pass through.
+- A Clear menu above the history list deletes the last 24 hours, the last 7 days or all history, after one confirmation with the count.
+
+### Changed
+- Settings open inside the main window instead of a separate window. The sidebar has a Settings row at the bottom. ⌘, and the gear buttons open it.
+- Settings have 5 pages instead of 4 tabs. General holds the dictation key, Enter and Esc, auto-stop, pasting, sounds, appearance and launch at login. Pill and notch, Dictionary and History follow. About shows the version, connection status, the trusted extension and Restore defaults. Clear all history moved to the Clear menu.
+- Settings switches use the brand gradient.
+- README demo GIF, rendered by `scripts/screenshots.sh` from the app's own views.
+- README screenshots regenerated with richer sample data. `scripts/screenshots.sh` now also backs up and restores your preferences, and renders Settings with defaults.
+- Pill position and "Starting mic" options show only when the pill is on.
+
+### Fixed
+- Show more appears only when the 5-line preview hides text. Wide windows no longer show it on short transcripts.
+
+## [0.7.0] - 2026-11-30
+
+### Added
+- Setup window on first launch. Four steps turn green on their own: Accessibility, the Chrome extension, ChatGPT and a first dictation. Reopen it from the menu bar panel while the extension is offline.
+- The app ships the Chrome extension and copies it to `~/Library/Application Support/openmic/Chrome Extension`, so there is one download.
+- DMG release with a drag-to-Applications window that explains the first-launch block. Build it with `scripts/make-dmg.sh`.
+- One-line installer: `curl -fsSL https://raw.githubusercontent.com/oddvectors/openmic/main/scripts/get.sh | sh`.
+
 ## [0.6.0] - 2026-11-30
 
 ### Changed
@@ -85,6 +112,8 @@ First public pre-release.
 - Rate limits: click jitter, minimum gap, hourly cap, single tab.
 - `install.sh` for one-command setup with a stable local signing identity.
 
+[0.7.0]: https://github.com/oddvectors/openmic/releases/tag/v0.7.0
+[0.6.0]: https://github.com/oddvectors/openmic/releases/tag/v0.6.0
 [0.5.0]: https://github.com/oddvectors/openmic/releases/tag/v0.5.0
 [0.4.0]: https://github.com/oddvectors/openmic/releases/tag/v0.4.0
 [0.3.1]: https://github.com/oddvectors/openmic/releases/tag/v0.3.1

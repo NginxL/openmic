@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  /* 660x520 DMG window. make-dmg.sh places OpenMic at (165,165), Applications at (495,165)
+     and "Unlock OpenMic.txt" at (560,392), inside the step 2 box. */
+  html,body{margin:0;width:660px;height:520px;overflow:hidden}
+  body{font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;color:#1d1d1f;
+    background:radial-gradient(circle at 50% 0%,#ece7ff 0%,#f7f7f9 55%)}
+  .step{position:absolute;left:40px;font:600 11px ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-transform:uppercase}
+  h1{position:absolute;top:28px;left:0;right:0;text-align:center;margin:0;font-size:19px;font-weight:600}
+  h1 span,.box h2 span{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#7c5cff;color:#fff;font-size:12px;margin-right:8px;vertical-align:2px;text-align:center}
+  .arrow{position:absolute;left:258px;top:147px;width:144px;height:36px}
+  .box{position:absolute;left:28px;right:28px;top:290px;bottom:24px;padding:16px 170px 16px 20px;border-radius:14px;
+    background:#fff6e5;border:2px solid #f5a524;box-sizing:border-box}
+  .box h2{margin:0 0 6px;font-size:16px;font-weight:700;color:#8a4b00}
+  .box h2 span{background:#f5a524}
+  .box p{margin:0 0 10px;font-size:12.5px;line-height:1.45;color:#5c3d0a}
+  .box ol{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;color:#3b2a0a}
+  .box li{margin-bottom:6px}
+  .box b{color:#1d1d1f}
+  .pointer{position:absolute;right:150px;top:118px;font-size:12px;color:#8a4b00;font-weight:600}
+</style></head><body>
+  <h1><span>1</span>Drag OpenMic into Applications</h1>
+  <svg class="arrow" viewBox="0 0 144 36" fill="none" stroke="#7c5cff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 18h128M120 6l14 12-14 12"/>
+  </svg>
+  <div class="box">
+    <h2><span>2</span>Required: unlock OpenMic</h2>
+    <p>OpenMic is free and not notarized by Apple, so macOS will not open it until you allow it. Do one of these:</p>
+    <ol>
+      <li><b>Fastest:</b> open <b>Unlock OpenMic.txt</b> on the right, copy the command and run it in Terminal.</li>
+      <li>Or open OpenMic once, click <b>Done</b>, then go to <b>System Settings › Privacy &amp; Security</b> and click <b>Open Anyway</b>.</li>
+    </ol>
+  </div>
+</body></html>

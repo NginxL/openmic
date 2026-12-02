@@ -31,7 +31,7 @@ final class Controller: ObservableObject {
     /// A press held longer than this is push-to-talk: releasing it stops.
     static let holdThreshold: TimeInterval = 0.4
 
-    @Published var state: State = .idle { didSet { syncPill(); stateChangedAt = Date() } }
+    @Published var state: State = .idle { didSet { syncPill(); syncEnterKey(); stateChangedAt = Date() } }
     private var stateChangedAt = Date()
     @Published var connected = false { didSet { if connected { checkHealth() } else { health = nil } } }
     /// Last health report from the extension. nil until the first reply.
@@ -45,6 +45,7 @@ final class Controller: ObservableObject {
     let store: Store
     private let bridge = Bridge()
     private let hotkey = Hotkey()
+    private let enterKey = EnterKey()
     private var overlay: OverlayWindow?
     private var notches: [NotchWindow] = []
     /// The notch island shows status instead of the bottom pill.
@@ -79,7 +80,7 @@ final class Controller: ObservableObject {
             Task { @MainActor in self?.notches = []; self?.syncNotches() }
         }
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.syncNotches() }
+            Task { @MainActor in self?.syncNotches(); self?.syncEnterKey() }
         }
 
         bridge.onConnectionChange = { [weak self] up in self?.connected = up }
@@ -91,6 +92,7 @@ final class Controller: ObservableObject {
         hotkey.onChord = { [weak self] in self?.chord() }
         hotkey.onEscape = { [weak self] in self?.cancel() }
         hotkey.onRepaste = { [weak self] in self?.repasteLast() }
+        enterKey.onEnter = { [weak self] in self?.stop() }
         Paster.trackFrontmostApp()
         hotkey.start()
         // Read-only check of the ChatGPT tab, so a recording this app lost track of is found again.
@@ -103,7 +105,8 @@ final class Controller: ObservableObject {
             }
         }
 
-        if !axTrusted { requestAccessibility() }
+        // On first run the setup window asks for Accessibility as step 1.
+        if !axTrusted && OnboardingWindow.done { requestAccessibility() }
         // Pick up the permission once granted, without a relaunch.
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -118,6 +121,18 @@ final class Controller: ObservableObject {
     func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    // MARK: Enter key
+
+    /// The Enter tap runs only while recording with the setting on.
+    private func syncEnterKey() {
+        let recording: Bool
+        switch state {
+        case .starting, .recording: recording = true
+        default: recording = false
+        }
+        enterKey.setActive(recording && Prefs.enterStops && AXIsProcessTrusted())
     }
 
     // MARK: pill

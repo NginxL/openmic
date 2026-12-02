@@ -5,8 +5,18 @@
 <h1 align="center">OpenMic</h1>
 
 <p align="center">
-  Free, open-source push-to-talk dictation for macOS, powered by the voice input in your own ChatGPT account.<br>
+  Free, open-source push-to-talk dictation for macOS that uses the voice input in your own ChatGPT account.<br>
   A free alternative to paid dictation apps such as Wispr Flow and Superwhisper.
+</p>
+
+<p align="center">
+  <a href="https://github.com/oddvectors/openmic/releases/latest"><img alt="Download for macOS" src="https://img.shields.io/badge/Download_for_macOS-6a45ff?style=for-the-badge&logo=apple&logoColor=white"></a>
+  &nbsp;
+  <a href="https://oddvectors.github.io/openmic/"><img alt="Visit the website" src="https://img.shields.io/badge/Website-24292f?style=for-the-badge&logo=safari&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://oddvectors.github.io/openmic/#install">Install guide</a> · <a href="https://oddvectors.github.io">More from OddVectors</a>
 </p>
 
 <p align="center">
@@ -14,12 +24,16 @@
   <img alt="Swift 5.10+" src="https://img.shields.io/badge/Swift-5.10%2B-orange">
   <img alt="Chrome MV3" src="https://img.shields.io/badge/Chrome-MV3-blue">
   <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-green">
-  <img alt="Status pre-release" src="https://img.shields.io/badge/status-pre--release-yellow">
+  <a href="https://github.com/oddvectors/openmic/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/oddvectors/openmic?include_prereleases&label=release&color=6a45ff"></a>
 </p>
 
 ---
 
 Press one key in any app and speak. Press it again, and the transcript is typed where your cursor is. Transcription runs through the dictation button in ChatGPT's web app, in a pinned background tab of your own logged-in Chrome. No API key, no subscription and no audio stored by this app.
+
+<p align="center">
+  <img src="docs/screenshots/demo.gif" width="720" alt="Tap Right Option, speak, tap again, and the transcript is pasted into a new email">
+</p>
 
 <p align="center">
   <img src="docs/screenshots/panel.png" width="340" alt="Menu bar panel">
@@ -35,17 +49,18 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 - **One key.** Tap Right Option to start and stop, or hold it to talk. Esc cancels. Right Command or Fn work too.
 - **Pastes for you.** The transcript goes into the app you were using when you started.
 - **Floating status pill.** A live mic waveform while recording, a wave while ChatGPT transcribes, then "Pasted".
-- **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps.
+- **History with stats.** Every transcript is saved locally with the app it went into. Stats cover words today, dictations, speaking pace, time saved compared with typing, a weekly chart and top apps. Deleting a transcript offers Undo, and Clear history removes the last 24 hours, the last 7 days or everything.
 - **Health check.** The menu bar panel warns when the ChatGPT tab is missing, asleep or logged out, with a one-click fix.
 - **Dictionary.** Fix words ChatGPT gets wrong, such as names and product terms, and add shortcuts: say "my email" and your address is typed.
-- **Settings.** Appearance, launch at login, hotkey, auto-stop length, sounds, paste or copy only, clipboard restore and history retention.
+- **Enter to finish.** Optional: while recording, Return stops and pastes, and the app you type in does not receive it.
+- **Zoom.** ⌘= and ⌘− scale the main window from 80% to 150%. ⌘0 resets.
 - **Rate limits.** One tab, randomized click timing, at least 3 seconds between dictations and at most 60 per hour.
 
 ## Screenshots
 
 **Floating status pill.** It appears at the bottom of the screen while you dictate.
 
-| Building connection | Listening | Transcribing | Pasted |
+| Starting mic | Listening | Transcribing | Pasted |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/pill-standby.png" height="64" alt="Standby pill"> | <img src="docs/screenshots/pill-listening.png" height="64" alt="Listening pill"> | <img src="docs/screenshots/pill-transcribing.png" height="64" alt="Transcribing pill"> | <img src="docs/screenshots/pill-pasted.png" height="64" alt="Pasted pill"> |
 
@@ -57,9 +72,9 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 
 <img src="docs/screenshots/history-wide.png" width="900" alt="OpenMic dashboard in a wide window">
 
-**Settings**
+**Settings.** Five pages in the main window. General holds the dictation key, Enter and Esc behavior, pasting and sounds.
 
-<img src="docs/screenshots/settings-general.png" width="420" alt="Settings window">
+<img src="docs/screenshots/settings-general.png" width="760" alt="Settings in the main window">
 
 ## How it works
 
@@ -86,11 +101,22 @@ The menu bar app owns the hotkey, the pill, pasting and history. The extension i
 ## Requirements
 
 - macOS 14 Sonoma or later. Developed on Apple Silicon.
-- Xcode Command Line Tools: `xcode-select --install`.
 - Google Chrome, or another Chromium browser that supports Manifest V3 extensions.
 - A ChatGPT account with voice dictation in the web app. Free accounts work.
 
 ## Install
+
+**Download.** Get the DMG from the [website](https://oddvectors.github.io/openmic/) or the [latest release](https://github.com/oddvectors/openmic/releases/latest) and drag OpenMic into Applications. OpenMic is not notarized, so macOS blocks the first launch. Open System Settings › Privacy & Security and click Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/OpenMic.app`. A setup window then walks you through the Chrome extension and ChatGPT.
+
+<img src="docs/screenshots/onboarding.png" width="460" alt="Setup window with four steps">
+
+**Terminal.** This installs the latest release without the first-launch block:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/oddvectors/openmic/main/scripts/get.sh | sh
+```
+
+**From source.** Needs the Xcode Command Line Tools: `xcode-select --install`.
 
 ```sh
 git clone https://github.com/oddvectors/openmic.git
@@ -120,7 +146,10 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Shift + dictation key | Paste the last transcript again. |
 | Dictation key with another key | Treated as typing, so the recording is cancelled. |
 | Click the menu bar waveform | Status, stats, recent transcripts. |
-| Click the app icon | Open History. |
+| Return while recording | Stop and paste, when "Enter stops and pastes" is on. |
+| Click the app icon | Open the dashboard. |
+| ⌘, | Open Settings in the dashboard window. |
+| ⌘= / ⌘− / ⌘0 | Zoom the dashboard in, out, or back to 100%. |
 
 `⌘⇧1` in Chrome also toggles dictation. Without the app running, it copies the transcript to the clipboard. Clicking the extension's toolbar icon opens a popup with the health check and a Start dictation button.
 
@@ -133,13 +162,16 @@ The menu bar waveform loses its warning badge once the extension connects.
 | Dictation key | Right Option, Right Command, Fn | Right Option |
 | Stop automatically after | 1, 2, 4, 8 minutes | 4 minutes |
 | Esc also cancels while transcribing | On, Off | Off |
+| Enter stops and pastes | On, Off | Off |
 | Play sounds | On, Off | On |
 | Show floating pill | On, Off | On |
+| Pill position | Bottom center, left or right, Top center | Bottom center |
+| Show status in the notch (experimental) | On, Off | Off |
 | Paste into the active app | On, Off (copy only) | On |
 | Restore clipboard after pasting | On, Off | On |
 | Keep transcripts | Forever, 1, 7, 30, 90 days | Forever |
 
-The Dictionary tab is one list of "When I say" and "Type" pairs. Each phrase is replaced wherever it appears, matching whole words and ignoring case. Saying only the phrase types just the replacement.
+Settings open inside the main window. Click Settings at the bottom of the sidebar or the gear in the toolbar, or press ⌘,. The Dictionary page is one list of "When I say" and "Type" pairs. Each phrase is replaced wherever it appears, matching whole words and ignoring case. Saying only the phrase types just the replacement.
 
 ## Privacy
 
@@ -180,16 +212,16 @@ install.sh        first-time setup
 ```sh
 mac/build.sh             # rebuild and reinstall the app
 scripts/screenshots.sh   # regenerate docs/screenshots with sample data
-(cd mac && swift test)  # run unit tests
+(cd mac && swift test)   # run unit tests
 ```
 
-`scripts/screenshots.sh` backs up your history, loads sample transcripts, runs the app in snapshot mode (`DICTATE_SNAPSHOTS=<dir>`), and restores your history.
+`scripts/screenshots.sh` backs up your history, loads sample transcripts, runs the app in snapshot mode (`OPENMIC_SNAPSHOTS=<dir>`), and restores your history and preferences.
 
 After editing the extension, click the reload icon on its card in `chrome://extensions` and reload the ChatGPT tab.
 
 ## Roadmap
 
-- Notarized builds, so no local build step is needed.
+- Notarized builds, so macOS does not block the first launch.
 - Optional local Whisper engine as a fallback when ChatGPT is unavailable.
 - Text cleanup pass for filler words.
 - Keyboard shortcut recorder for any key.
@@ -200,26 +232,4 @@ Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-```
-MIT License
-
-Copyright (c) 2026 Qazi Abubakar
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+MIT. See [LICENSE](LICENSE).

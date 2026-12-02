@@ -1,0 +1,14 @@
+Unlock OpenMic
+
+macOS blocks OpenMic until you allow it, because the app is free and not notarized by Apple.
+
+1. Drag OpenMic into Applications first.
+2. Open Terminal (press Cmd+Space, type Terminal, press Return).
+3. Copy this line, paste it into Terminal and press Return:
+
+xattr -dr com.apple.quarantine /Applications/OpenMic.app
+
+4. Open OpenMic from Applications. A setup window guides you through the rest.
+
+The command removes the "downloaded from the internet" flag from OpenMic only. Gatekeeper stays on for every other app.
+OpenMic is open source: https://github.com/oddvectors/openmic

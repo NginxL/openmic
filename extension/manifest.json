@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OpenMic",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "Push-to-talk dictation on Mac through ChatGPT's voice input. Pairs with the OpenMic menu bar app.",
   "permissions": [
     "alarms",
