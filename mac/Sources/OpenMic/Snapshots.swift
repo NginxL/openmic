@@ -34,7 +34,7 @@ enum Snapshots {
         ctl.state = .idle
         shot("history", width: 1000, height: 800, radius: 10) { HistoryView() }
         shot("history-wide", width: 1800, height: 1050, radius: 10) { HistoryView() }
-        MainNav.shared.page = .dictation
+        MainNav.shared.page = .general
         shot("settings-general", width: 1000, height: 640, radius: 10) { HistoryView() }
         MainNav.shared.page = nil
         // Setup window with step 1 done and step 2 active.

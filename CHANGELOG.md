@@ -10,8 +10,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A Clear menu above the history list deletes the last 24 hours, the last 7 days or all history, after one confirmation with the count.
 
 ### Changed
-- Settings open inside the main window instead of a separate window. The sidebar has a Settings row at the bottom. In Settings, the sidebar lists General, Dictation, Sounds & indicators, Output, Dictionary, History and About. ⌘, and the gear buttons open it.
-- Permissions and the trusted extension moved from About to General. Restore defaults moved to About. Clear all history moved from Settings to the Clear menu.
+- Settings open inside the main window instead of a separate window. The sidebar has a Settings row at the bottom. ⌘, and the gear buttons open it.
+- Settings have 5 pages instead of 4 tabs. General holds the dictation key, Enter and Esc, auto-stop, pasting, sounds, appearance and launch at login. Pill and notch, Dictionary and History follow. About shows the version, connection status, the trusted extension and Restore defaults. Clear all history moved to the Clear menu.
 - Pill position and "Starting mic" options show only when the pill is on.
 
 ### Fixed

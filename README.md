@@ -173,7 +173,7 @@ Settings open inside the main window: click Settings at the bottom of the sideba
 
 | Symptom | Fix |
 |---|---|
-| Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. After reinstalling the extension, its ID changes: click Reset next to Trusted extension in Settings › General. |
+| Menu bar waveform shows a warning badge | The extension is not connected. Reload it in `chrome://extensions` and make sure Chrome is running. After reinstalling the extension, its ID changes: click Reset next to Trusted extension in Settings › About. |
 | Hotkey does nothing | Grant Accessibility in System Settings › Privacy & Security › Accessibility. If an old Dictate or OpenMic entry exists, remove it and add `~/Applications/OpenMic.app`. |
 | "Mic button not found" | ChatGPT changed its page. The extension's service worker console lists every button label. Update [`extension/selectors.js`](extension/selectors.js). |
 | Text is not pasted | Check Accessibility, and check that the cursor was in a text field when you started. The transcript is also on the clipboard and in History. |

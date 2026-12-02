@@ -106,14 +106,12 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
 
 /// Settings categories, shown in the main window's sidebar in place of the app list.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, dictation, indicators, output, dictionary, history, about
+    case general, indicators, dictionary, history, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: return "General"
-        case .dictation: return "Dictation"
-        case .indicators: return "Sounds & indicators"
-        case .output: return "Output"
+        case .indicators: return "Pill and notch"
         case .dictionary: return "Dictionary"
         case .history: return "History"
         case .about: return "About"
@@ -122,9 +120,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: return "gearshape"
-        case .dictation: return "keyboard"
         case .indicators: return "capsule"
-        case .output: return "doc.on.clipboard"
         case .dictionary: return "character.book.closed"
         case .history: return "clock.arrow.circlepath"
         case .about: return "info.circle"
@@ -134,9 +130,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     @ViewBuilder var view: some View {
         switch self {
         case .general: GeneralPane()
-        case .dictation: DictationPane()
         case .indicators: IndicatorsPane()
-        case .output: OutputPane()
         case .dictionary: DictionaryPane()
         case .history: HistoryPane()
         case .about: AboutPane()
@@ -225,17 +219,56 @@ struct SidebarRow<Icon: View>: View {
     }
 }
 
+/// Everything people change often: the key, how a recording ends, where the text goes.
 struct GeneralPane: View {
-    @EnvironmentObject var ctl: Controller
+    @AppStorage(Key.hotkey) private var hotkey = HotkeyChoice.rightOption.rawValue
+    @AppStorage(Key.maxMinutes) private var maxMinutes = 4
+    @AppStorage(Key.escDuringTranscribing) private var escDuringTranscribing = false
+    @AppStorage(Key.enterStops) private var enterStops = false
+    @AppStorage(Key.autoPaste) private var autoPaste = true
+    @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
+    @AppStorage(Key.sounds) private var sounds = true
     @AppStorage(Key.appearance) private var appearance = "system"
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
-    @State private var pinnedID = UserDefaults.standard.string(forKey: Bridge.pinKey)?
-        .replacingOccurrences(of: "chrome-extension://", with: "") ?? "None"
 
     var body: some View {
         Form {
             Section {
+                Picker("Dictation key", selection: $hotkey) {
+                    ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if hotkey == HotkeyChoice.fn.rawValue {
+                    Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                Toggle(isOn: $enterStops) {
+                    Text("Enter stops and pastes")
+                    Text("While recording, Return stops and pastes the transcript. Return does not reach the app you are typing in.")
+                }
+                Toggle(isOn: $escDuringTranscribing) {
+                    Text("Esc also cancels while transcribing")
+                    Text("Esc always cancels a recording. With this on, it also throws away a transcript that is still on its way.")
+                }
+                Picker("Stop automatically after", selection: $maxMinutes) {
+                    ForEach([1, 2, 4, 8], id: \.self) { Text("\($0) min").tag($0) }
+                }
+            } header: { Text("Dictation") }
+            Section {
+                Toggle(isOn: $autoPaste) {
+                    Text("Paste into the active app")
+                    Text(autoPaste ? "The transcript is typed where your cursor is." : "The transcript is only copied. Press ⌘V to paste.")
+                }
+                Toggle(isOn: $restoreClipboard) {
+                    Text("Restore my clipboard after pasting")
+                    Text("OpenMic pastes through the clipboard. This puts back what you had copied before.")
+                }
+                    .disabled(!autoPaste)
+            } header: { Text("Pasting") }
+            Section {
+                Toggle("Play sounds", isOn: $sounds)
                 Picker("Appearance", selection: $appearance) {
                     Text("System").tag("system")
                     Text("Light").tag("light")
@@ -246,32 +279,7 @@ struct GeneralPane: View {
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in setLogin(on) }
                 if let loginError { Text(loginError).font(.caption).foregroundStyle(.orange) }
-            }
-            Section("Connection and permissions") {
-                LabeledContent("Accessibility") {
-                    if ctl.axTrusted {
-                        Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    } else {
-                        Button("Grant") { ctl.requestAccessibility() }
-                    }
-                }
-                LabeledContent("Chrome extension") {
-                    Label(ctl.connected ? "Connected" : "Offline", systemImage: ctl.connected ? "checkmark.circle.fill" : "xmark.circle")
-                        .foregroundStyle(ctl.connected ? .green : .secondary)
-                }
-                LabeledContent("Trusted extension") {
-                    HStack {
-                        Text(pinnedID).font(.caption.monospaced()).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle)
-                        Button("Reset") {
-                            UserDefaults.standard.removeObject(forKey: Bridge.pinKey)
-                            pinnedID = "None"
-                        }
-                        .controlSize(.small)
-                        .help("Use after reinstalling the extension. The next extension to connect is trusted.")
-                    }
-                }
-            }
+            } header: { Text("App") }
         }
         .formStyle(.grouped)
     }
@@ -287,45 +295,7 @@ struct GeneralPane: View {
     }
 }
 
-struct DictationPane: View {
-    @AppStorage(Key.hotkey) private var hotkey = HotkeyChoice.rightOption.rawValue
-    @AppStorage(Key.maxMinutes) private var maxMinutes = 4
-    @AppStorage(Key.escDuringTranscribing) private var escDuringTranscribing = false
-    @AppStorage(Key.enterStops) private var enterStops = false
-
-    var body: some View {
-        Form {
-            Section("Hotkey") {
-                Picker("Dictation key", selection: $hotkey) {
-                    ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
-                }
-                Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
-                    .font(.caption).foregroundStyle(.secondary)
-                if hotkey == HotkeyChoice.fn.rawValue {
-                    Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
-                        .font(.caption).foregroundStyle(.orange)
-                }
-            }
-            Section("Recording") {
-                Picker("Stop automatically after", selection: $maxMinutes) {
-                    ForEach([1, 2, 4, 8], id: \.self) { Text("\($0) min").tag($0) }
-                }
-                Toggle(isOn: $enterStops) {
-                    Text("Enter stops and pastes")
-                    Text("While recording, Return stops and pastes the transcript. Return does not reach the app you are typing in.")
-                }
-                Toggle(isOn: $escDuringTranscribing) {
-                    Text("Esc also cancels while transcribing")
-                    Text("Esc always cancels a recording. With this on, it also throws away a transcript that is still on its way.")
-                }
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
 struct IndicatorsPane: View {
-    @AppStorage(Key.sounds) private var sounds = true
     @AppStorage(Key.showPill) private var showPill = true
     @AppStorage(Key.showStartingPill) private var showStartingPill = false
     @AppStorage(Key.pillPosition) private var pillPosition = "bottom"
@@ -335,9 +305,6 @@ struct IndicatorsPane: View {
 
     var body: some View {
         Form {
-            Section {
-                Toggle("Play sounds", isOn: $sounds)
-            }
             Section("Floating pill") {
                 Toggle("Show floating pill", isOn: $showPill)
                 if showPill {
@@ -379,28 +346,6 @@ struct IndicatorsPane: View {
             } footer: {
                 Text(notchIsland ? "Displays without the notch show the pill."
                                  : "Shows recording status around the MacBook notch instead of the pill.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-    }
-}
-
-struct OutputPane: View {
-    @AppStorage(Key.autoPaste) private var autoPaste = true
-    @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Paste into the active app", isOn: $autoPaste)
-                Toggle(isOn: $restoreClipboard) {
-                    Text("Restore my clipboard after pasting")
-                    Text("OpenMic pastes through the clipboard. This puts back what you had copied before.")
-                }
-                    .disabled(!autoPaste)
-            } footer: {
-                Text(autoPaste ? "The transcript is typed where your cursor is." : "The transcript is only copied. Press ⌘V to paste.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -476,23 +421,61 @@ struct HistoryPane: View {
     }
 }
 
+/// Version, connection status, and the rarely used reset buttons.
 struct AboutPane: View {
+    @EnvironmentObject var ctl: Controller
     @State private var confirmRestore = false
+    @State private var pinnedID = UserDefaults.standard.string(forKey: Bridge.pinKey)?
+        .replacingOccurrences(of: "chrome-extension://", with: "") ?? "None"
 
     var body: some View {
-        VStack(spacing: 14) {
-            AppGlyph(size: 64)
-            VStack(spacing: 2) {
-                Text("OpenMic").font(.title2.weight(.semibold))
-                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
-                    .font(.caption).foregroundStyle(.secondary)
+        Form {
+            Section {
+                HStack(spacing: 14) {
+                    AppGlyph(size: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("OpenMic").font(.title3.weight(.semibold))
+                        Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
             }
-            Button("Restore default settings…") { confirmRestore = true }.padding(.top, 8)
-            Text("History, the dictionary and launch at login stay as they are.")
-                .font(.caption).foregroundStyle(.secondary)
+            Section("Connection") {
+                LabeledContent("Accessibility") {
+                    if ctl.axTrusted {
+                        Label("Granted", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    } else {
+                        Button("Grant") { ctl.requestAccessibility() }
+                    }
+                }
+                LabeledContent("Chrome extension") {
+                    Label(ctl.connected ? "Connected" : "Offline", systemImage: ctl.connected ? "checkmark.circle.fill" : "xmark.circle")
+                        .foregroundStyle(ctl.connected ? .green : .secondary)
+                }
+                LabeledContent("Trusted extension") {
+                    HStack {
+                        Text(pinnedID).font(.caption.monospaced()).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                        Button("Reset") {
+                            UserDefaults.standard.removeObject(forKey: Bridge.pinKey)
+                            pinnedID = "None"
+                        }
+                        .controlSize(.small)
+                        .help("Use after reinstalling the extension. The next extension to connect is trusted.")
+                    }
+                }
+            }
+            Section {
+                HStack {
+                    Text("History, the dictionary and launch at login stay as they are.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Restore default settings…") { confirmRestore = true }
+                }
+            }
         }
-        .padding(.top, 48)
-        .frame(maxWidth: .infinity)
+        .formStyle(.grouped)
         .confirmationDialog("Restore all settings to their defaults?", isPresented: $confirmRestore) {
             Button("Restore defaults", role: .destructive) { Prefs.restoreGeneralDefaults() }
         } message: {
