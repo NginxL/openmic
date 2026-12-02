@@ -30,6 +30,7 @@ struct OpenMicApp: App {
         }
         .menuBarExtraStyle(.window)
         .commands {
+            ZoomCommands()
             // Settings live in the main window. ⌘, opens them there.
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { HistoryWindow.shared.show(settings: .general) }

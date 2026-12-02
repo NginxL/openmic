@@ -19,6 +19,7 @@ enum Key {
     static let retentionDays = "retentionDays"    // 0 = keep forever
     static let escDuringTranscribing = "escDuringTranscribing"
     static let enterStops = "enterStops"
+    static let zoom = "zoom"                      // main window zoom, 1.0 = 100%
 }
 
 enum Prefs {
@@ -152,15 +153,15 @@ struct SettingsScreen: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 250)
+            sidebar.zoomed(width: 250)
             Divider()
             if let page = nav.page {
                 // Left-aligned under a page title, like the dashboard. Width capped so rows stay readable.
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(page.title).font(.system(size: 26, weight: .bold))
+                    Text(page.title).appFont(size: 26, weight: .bold)
                         .padding(.horizontal, 32).padding(.top, 24)
                     page.view
-                        .font(.system(size: 14))
+                        .appFont(size: 14)
                         .controlSize(.large)
                         .scrollContentBackground(.hidden)
                         .contentMargins(.horizontal, 12, for: .scrollContent)
@@ -175,14 +176,14 @@ struct SettingsScreen: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 2) {
             SidebarRow(title: "Dashboard", on: false) {
-                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.left").appFont(size: 12, weight: .semibold).foregroundStyle(.secondary)
             } action: { nav.page = nil }
             .help("Back to the dashboard")
-            Text("Settings").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            Text("Settings").appFont(size: 11, weight: .semibold).foregroundStyle(.secondary)
                 .padding(.horizontal, 10).padding(.top, 16).padding(.bottom, 4)
             ForEach(SettingsPage.allCases) { p in
                 SidebarRow(title: p.title, on: nav.page == p) {
-                    Image(systemName: p.symbol).font(.system(size: 13)).foregroundStyle(nav.page == p ? .primary : .secondary)
+                    Image(systemName: p.symbol).appFont(size: 13).foregroundStyle(nav.page == p ? .primary : .secondary)
                 } action: { nav.page = p }
             }
             Spacer()
@@ -205,10 +206,10 @@ struct SidebarRow<Icon: View>: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 icon().frame(width: 20)
-                Text(title).font(.system(size: 13, weight: on ? .semibold : .regular)).lineLimit(1)
+                Text(title).appFont(size: 13, weight: on ? .semibold : .regular).lineLimit(1)
                 Spacer()
                 if let count {
-                    Text("\(count)").font(.system(size: 12)).foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(count)").appFont(size: 12).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
@@ -239,10 +240,10 @@ struct GeneralPane: View {
                     ForEach(HotkeyChoice.allCases) { Text($0.label).tag($0.rawValue) }
                 }
                 Text("Tap to start and stop. Hold to talk, release to stop. Esc cancels. Shift + the key pastes the last transcript again.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .appFont(size: 11).foregroundStyle(.secondary)
                 if hotkey == HotkeyChoice.fn.rawValue {
                     Text("Set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing”, or Fn also opens the emoji picker.")
-                        .font(.caption).foregroundStyle(.orange)
+                        .appFont(size: 11).foregroundStyle(.orange)
                 }
                 Toggle(isOn: $enterStops) {
                     Text("Enter stops and pastes")
@@ -278,7 +279,7 @@ struct GeneralPane: View {
                 .onChange(of: appearance) { Prefs.applyAppearance() }
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in setLogin(on) }
-                if let loginError { Text(loginError).font(.caption).foregroundStyle(.orange) }
+                if let loginError { Text(loginError).appFont(size: 11).foregroundStyle(.orange) }
             } header: { Text("App") }
         }
         .formStyle(.grouped)
@@ -325,7 +326,7 @@ struct IndicatorsPane: View {
                     HStack(spacing: 8) {
                         Text("Show status in the notch")
                         Text("EXPERIMENTAL")
-                            .font(.system(size: 9, weight: .bold)).tracking(0.6)
+                            .appFont(size: 9, weight: .bold).tracking(0.6)
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Capsule().fill(Color.orange.opacity(0.15)))
@@ -346,7 +347,7 @@ struct IndicatorsPane: View {
             } footer: {
                 Text(notchIsland ? "Displays without the notch show the pill."
                                  : "Shows recording status around the MacBook notch instead of the pill.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .appFont(size: 11).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -382,7 +383,7 @@ struct DictionaryPane: View {
                     Text("Add shortcuts for text you type often: \"my email\" → your address.")
                     Text("Phrases match whole words, ignoring case, anywhere in a transcript. Say only the phrase to type just the replacement.")
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .appFont(size: 11).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -406,7 +407,7 @@ struct HistoryPane: View {
                 .onChange(of: retentionDays) { _, days in store.purge(olderThanDays: days) }
             } footer: {
                 Text("Older transcripts are deleted automatically. To delete recent ones, use Clear above the history list.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .appFont(size: 11).foregroundStyle(.secondary)
             }
             Section {
                 LabeledContent("Saved transcripts", value: "\(store.entries.count)")
@@ -436,7 +437,7 @@ struct AboutPane: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("OpenMic").font(.title3.weight(.semibold))
                         Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .appFont(size: 11).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
@@ -469,7 +470,7 @@ struct AboutPane: View {
             Section {
                 HStack {
                     Text("History, the dictionary and launch at login stay as they are.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .appFont(size: 11).foregroundStyle(.secondary)
                     Spacer()
                     Button("Restore default settings…") { confirmRestore = true }
                 }

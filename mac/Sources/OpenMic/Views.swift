@@ -31,7 +31,7 @@ struct PanelView: View {
         HStack(spacing: 10) {
             AppGlyph(size: 30)
             VStack(alignment: .leading, spacing: 1) {
-                Text("OpenMic").font(.system(size: 14, weight: .semibold))
+                Text("OpenMic").appFont(size: 14, weight: .semibold)
                 HStack(spacing: 5) {
                     Circle().fill(ctl.connected ? Color.green : Color.secondary).frame(width: 6, height: 6)
                     Text(ctl.connected ? "Connected to ChatGPT" : "Chrome extension offline")
@@ -135,12 +135,12 @@ struct HeroCard: View {
     @ViewBuilder private var detail: some View {
         switch ctl.state {
         case .idle where !ctl.connected:
-            Text("Waiting for Chrome").font(.system(size: 15, weight: .semibold))
+            Text("Waiting for Chrome").appFont(size: 15, weight: .semibold)
             Text("Open chatgpt.com in Chrome with the extension on.").font(.caption).foregroundStyle(.secondary)
             Button("Open setup guide") { OnboardingWindow.shared.show() }
                 .buttonStyle(.link).font(.caption)
         case .idle:
-            Text("Ready to dictate").font(.system(size: 15, weight: .semibold))
+            Text("Ready to dictate").appFont(size: 15, weight: .semibold)
             HStack(spacing: 4) {
                 Text("Tap").foregroundStyle(.secondary)
                 Keycap(text: hotkey.short)
@@ -148,22 +148,22 @@ struct HeroCard: View {
             }
             .font(.caption)
         case .starting:
-            Text("Starting mic").font(.system(size: 15, weight: .semibold))
+            Text("Starting mic").appFont(size: 15, weight: .semibold)
             Text(ctl.openingTab ? "Opening ChatGPT, a few seconds" : "Speak after the chime")
                 .font(.caption).foregroundStyle(.secondary)
         case .recording:
             HStack(spacing: 8) {
                 PulsingDot()
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    Text(recordingLabel(ctx.date)).font(.system(size: 15, weight: .semibold).monospacedDigit())
+                    Text(recordingLabel(ctx.date)).appFont(size: 15, weight: .semibold, digits: true)
                 }
             }
             LiveBars(levels: meter.levels, height: 18, color: .red)
         case .transcribing:
-            Text("Transcribing").font(.system(size: 15, weight: .semibold))
+            Text("Transcribing").appFont(size: 15, weight: .semibold)
             ThinkingBars()
         case .failed(let msg):
-            Text("Something went wrong").font(.system(size: 15, weight: .semibold))
+            Text("Something went wrong").appFont(size: 15, weight: .semibold)
             Text(msg).font(.caption).foregroundStyle(.orange).lineLimit(2)
         }
     }
@@ -184,7 +184,7 @@ struct RecordButton: View {
                 Circle().fill(active ? AnyShapeStyle(Color.red) : AnyShapeStyle(Brand.gradient))
                     .shadow(color: (active ? Color.red : Brand.violet).opacity(0.4), radius: hover ? 8 : 4, y: 2)
                 Image(systemName: ctl.state == .transcribing ? "xmark" : active ? "stop.fill" : "mic.fill")
-                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
+                    .appFont(size: 17, weight: .semibold).foregroundStyle(.white)
             }
             .frame(width: 46, height: 46)
             .scaleEffect(hover ? 1.05 : 1)
@@ -220,7 +220,7 @@ struct MetricsCard: View {
 
     private func metric(_ value: String, _ label: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(value).appFont(size: 18, weight: .semibold, design: .rounded).monospacedDigit()
             Text(label).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -288,7 +288,7 @@ struct RecentRow: View {
     var body: some View {
         Button { Clipboard.copy(entry.text); flashCopied() } label: {
             HStack(spacing: 8) {
-                Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 18, height: 18)
+                Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().zoomed(width: 18, height: 18)
                 Text(entry.text).lineLimit(1).font(.callout)
                 Spacer(minLength: 6)
                 if copied {
@@ -327,6 +327,7 @@ enum Clipboard {
 struct HistoryView: View {
     @EnvironmentObject var store: Store
     @ObservedObject private var nav = MainNav.shared
+    @ObservedObject private var zoom = Zoom.shared
     @State private var query = ""
     /// Show only transcripts dictated into this app. nil shows all.
     @State private var app: String?
@@ -364,6 +365,9 @@ struct HistoryView: View {
             }
         }
         .background(.background)
+        .overlay(alignment: .top) { ZoomToast().padding(.top, 12) }
+        .animation(.easeOut(duration: 0.15), value: zoom.showToast)
+        .environment(\.zoom, zoom.level)
         .toolbar { toolbar }
         .navigationTitle(nav.page == nil ? "OpenMic" : "Settings")
         .frame(minWidth: 760, minHeight: 560)
@@ -374,7 +378,7 @@ struct HistoryView: View {
         GeometryReader { geo in
             if geo.size.width >= Self.wide {
                 HStack(spacing: 0) {
-                    AppSidebar(selection: $app).frame(width: 250)
+                    AppSidebar(selection: $app).zoomed(width: 250)
                     Divider()
                     transcripts(wide: true)
                 }
@@ -426,7 +430,7 @@ struct HistoryView: View {
                     Group {
                         if wide {
                             HStack(alignment: .top, spacing: 14) {
-                                StatTiles(columns: 2).frame(width: 440)
+                                StatTiles(columns: 2).zoomed(width: 440)
                                 WeekTile().frame(maxWidth: .infinity)
                             }
                         } else {
@@ -434,7 +438,7 @@ struct HistoryView: View {
                                 StatTiles(columns: 4)
                                 HStack(alignment: .top, spacing: 14) {
                                     WeekTile().frame(maxWidth: .infinity)
-                                    AppsTile(selection: $app, limit: 5).frame(width: 280)
+                                    AppsTile(selection: $app, limit: 5).zoomed(width: 280)
                                 }
                             }
                         }
@@ -446,7 +450,7 @@ struct HistoryView: View {
                     if !wide {
                         AppFilterBar(selection: $app)
                     } else if let app {
-                        Text(app).font(.system(size: 26, weight: .bold))
+                        Text(app).appFont(size: 26, weight: .bold)
                     }
                     Spacer(minLength: 0)
                     if !store.entries.isEmpty { ClearHistoryMenu() }
@@ -463,8 +467,8 @@ struct HistoryView: View {
                             .padding(.bottom, 24)
                         } header: {
                             HStack(alignment: .firstTextBaseline) {
-                                Text(section.title).font(.system(size: 17, weight: .semibold))
-                                Text("\(section.entries.count)").font(.system(size: 13)).foregroundStyle(.secondary)
+                                Text(section.title).appFont(size: 17, weight: .semibold)
+                                Text("\(section.entries.count)").appFont(size: 13).foregroundStyle(.secondary)
                                 Spacer()
                             }
                             .padding(.vertical, 10)
@@ -483,7 +487,7 @@ struct HistoryView: View {
             AppGlyph(size: 56).opacity(0.85)
             Text(store.entries.isEmpty ? "No dictations yet" : "No matches").font(.title2.weight(.semibold))
             Text(store.entries.isEmpty ? "Tap your dictation key anywhere to start." : "Try a different search or app.")
-                .font(.system(size: 14)).foregroundStyle(.secondary)
+                .appFont(size: 14).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 80)
@@ -507,16 +511,16 @@ struct StatTiles: View {
     private func stat(_ label: String, _ value: String, _ symbol: String, unit: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 34, height: 34)
+                .appFont(size: 15, weight: .semibold).foregroundStyle(.white)
+                .zoomed(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Brand.gradient))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(value).font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit()
+                    Text(value).appFont(size: 30, weight: .bold, design: .rounded).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    if let unit { Text(unit).font(.system(size: 15, weight: .medium)).foregroundStyle(.secondary) }
+                    if let unit { Text(unit).appFont(size: 15, weight: .medium).foregroundStyle(.secondary) }
                 }
-                Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                Text(label).appFont(size: 13, weight: .medium).foregroundStyle(.secondary)
             }
         }
         .padding(18)
@@ -527,15 +531,16 @@ struct StatTiles: View {
 
 struct WeekTile: View {
     @EnvironmentObject var store: Store
+    @Environment(\.zoom) private var zoom
 
     var body: some View {
         let days = store.last7Days
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("This week").font(.system(size: 15, weight: .semibold))
+                Text("This week").appFont(size: 15, weight: .semibold)
                 Spacer()
                 Text("\(Format.number(days.reduce(0) { $0 + $1.words })) words")
-                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .appFont(size: 13).foregroundStyle(.secondary)
             }
             Chart(days) { d in
                 BarMark(x: .value("Day", d.date, unit: .day), y: .value("Words", max(d.words, 0)))
@@ -546,7 +551,7 @@ struct WeekTile: View {
             .chartYAxis(.hidden)
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day)) { _ in
-                    AxisValueLabel(format: .dateTime.weekday(.abbreviated)).font(.system(size: 11))
+                    AxisValueLabel(format: .dateTime.weekday(.abbreviated)).font(.system(size: 11 * zoom))
                 }
             }
             .frame(minHeight: 120, maxHeight: .infinity)
@@ -577,16 +582,16 @@ struct AppsTile: View {
         let total = max(1, store.entries.count)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Apps").font(.system(size: 15, weight: .semibold))
+                Text("Apps").appFont(size: 15, weight: .semibold)
                 Spacer()
                 if selection != nil {
                     Button("Show all") { selection = nil }
-                        .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.violet)
+                        .buttonStyle(.plain).appFont(size: 12, weight: .semibold).foregroundStyle(Brand.violet)
                 }
             }
             .padding(.bottom, 6)
             if all.isEmpty {
-                Text("None yet").font(.system(size: 13)).foregroundStyle(.secondary)
+                Text("None yet").appFont(size: 13).foregroundStyle(.secondary)
             }
             ForEach(all, id: \.app) { a in
                 let on = selection == a.app
@@ -594,10 +599,10 @@ struct AppsTile: View {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 8) {
                             Image(nsImage: AppIcons.icon(for: store.entries.first { $0.app == a.app }?.bundleID))
-                                .resizable().frame(width: 18, height: 18)
-                            Text(a.app).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                                .resizable().zoomed(width: 18, height: 18)
+                            Text(a.app).appFont(size: 13, weight: .medium).lineLimit(1)
                             Spacer()
-                            Text("\(a.count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+                            Text("\(a.count)").appFont(size: 13).foregroundStyle(.secondary).monospacedDigit()
                         }
                         GeometryReader { g in
                             Capsule().fill(.primary.opacity(0.08))
@@ -632,13 +637,13 @@ struct AppSidebar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     header("Transcripts")
                     SidebarRow(title: "All transcripts", count: store.entries.count, on: selection == nil) {
-                        Image(systemName: "tray.full.fill").font(.system(size: 13)).foregroundStyle(Brand.violet)
+                        Image(systemName: "tray.full.fill").appFont(size: 13).foregroundStyle(Brand.violet)
                     } action: { selection = nil }
                     header("Apps").padding(.top, 16)
                     ForEach(appCounts(store), id: \.app) { a in
                         SidebarRow(title: a.app, count: a.count, on: selection == a.app) {
                             Image(nsImage: AppIcons.icon(for: store.entries.first { $0.app == a.app }?.bundleID))
-                                .resizable().frame(width: 18, height: 18)
+                                .resizable().zoomed(width: 18, height: 18)
                         } action: { selection = selection == a.app ? nil : a.app }
                     }
                 }
@@ -646,7 +651,7 @@ struct AppSidebar: View {
             }
             Divider().opacity(0.5)
             SidebarRow(title: "Settings", on: false) {
-                Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(.secondary)
+                Image(systemName: "gearshape").appFont(size: 13).foregroundStyle(.secondary)
             } action: { MainNav.shared.page = .general }
             .padding(12)
         }
@@ -654,7 +659,7 @@ struct AppSidebar: View {
     }
 
     private func header(_ title: String) -> some View {
-        Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+        Text(title).appFont(size: 11, weight: .semibold).foregroundStyle(.secondary)
             .padding(.horizontal, 10).padding(.bottom, 4)
     }
 }
@@ -682,7 +687,7 @@ struct AppFilterBar: View {
 
     private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .medium))
+            Text(title).appFont(size: 13, weight: .medium)
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(on ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color.primary.opacity(0.07))))
                 .foregroundStyle(on ? .white : .primary)
@@ -726,12 +731,12 @@ struct HistoryRow: View {
     private var long: Bool { expanded || fullHeight > shownHeight + 1 }
 
     private func transcript(_ text: String) -> some View {
-        Text(text).font(.system(size: 15)).lineSpacing(4)
+        Text(text).appFont(size: 15).lineSpacing(4)
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 32, height: 32)
+            Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().zoomed(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 10) {
                 transcript(entry.text).textSelection(.enabled)
                     .lineLimit(expanded ? nil : 5)
@@ -756,11 +761,11 @@ struct HistoryRow: View {
                             Text(Format.clock(entry.seconds))
                         }
                     }
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .appFont(size: 12).foregroundStyle(.secondary)
                     if long {
                         // No animation: the full text appears at once.
                         Button(expanded ? "Show less" : "Show more") { expanded.toggle() }
-                            .buttonStyle(.plain).font(.system(size: 12, weight: .semibold)).foregroundStyle(Brand.violet)
+                            .buttonStyle(.plain).appFont(size: 12, weight: .semibold).foregroundStyle(Brand.violet)
                             .padding(.leading, 4)
                     }
                     Spacer(minLength: 8)
@@ -807,7 +812,7 @@ struct RowAction: View {
     var body: some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(.system(size: 12, weight: .medium))
+                .appFont(size: 12, weight: .medium)
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(Capsule().fill(.primary.opacity(hover ? 0.14 : 0.08)))
                 .contentShape(Capsule())
@@ -839,7 +844,7 @@ struct ClearHistoryMenu: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .font(.system(size: 13, weight: .medium))
+        .appFont(size: 13, weight: .medium)
         .foregroundStyle(.secondary)
         .help("Delete transcripts")
         .confirmationDialog(title, isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
@@ -872,11 +877,11 @@ struct UndoToast: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: "trash").foregroundStyle(.secondary)
-            Text("Transcript deleted").font(.system(size: 13, weight: .medium))
+            Text("Transcript deleted").appFont(size: 13, weight: .medium)
             Button("Undo") { store.undoDelete() }
-                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Brand.violet)
+                .buttonStyle(.plain).appFont(size: 13, weight: .semibold).foregroundStyle(Brand.violet)
                 .keyboardShortcut("z", modifiers: .command)
-            Button { store.dismissUndo() } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)) }
+            Button { store.dismissUndo() } label: { Image(systemName: "xmark").appFont(size: 11, weight: .semibold) }
                 .buttonStyle(.plain).foregroundStyle(.secondary).help("Dismiss")
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
