@@ -4,6 +4,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Undo after deleting a transcript. A toast offers Undo, or ⌘Z, for 6 seconds.
+- A Clear menu above the history list deletes the last 24 hours, the last 7 days or all history, after one confirmation with the count.
+
+### Fixed
+- Show more appears only when the 5-line preview hides text. Wide windows no longer show it on short transcripts.
+
 ## [0.7.0] - 2026-11-30
 
 ### Added

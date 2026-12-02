@@ -373,6 +373,10 @@ struct HistoryView: View {
             }
         }
         .background(.background)
+        .overlay(alignment: .bottom) {
+            if let u = store.undoable { UndoToast(entry: u.entry).padding(.bottom, 20) }
+        }
+        .animation(.easeOut(duration: 0.2), value: store.undoable?.entry.id)
         .searchable(text: $query, placement: .toolbar, prompt: "Search transcripts")
         .toolbar { toolbar }
         .navigationTitle("OpenMic")
@@ -432,11 +436,16 @@ struct HistoryView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 24)
                 }
-                if !wide {
-                    AppFilterBar(selection: $app).padding(.bottom, 12)
-                } else if let app {
-                    Text(app).font(.system(size: 26, weight: .bold)).padding(.bottom, 8)
+                HStack(alignment: .center, spacing: 12) {
+                    if !wide {
+                        AppFilterBar(selection: $app)
+                    } else if let app {
+                        Text(app).font(.system(size: 26, weight: .bold))
+                    }
+                    Spacer(minLength: 0)
+                    if !store.entries.isEmpty { ClearHistoryMenu() }
                 }
+                .padding(.bottom, wide && app == nil ? 0 : 12)
                 if filtered.isEmpty {
                     emptyState
                 } else {
@@ -712,16 +721,32 @@ struct HistoryRow: View {
     @State private var pasted = false
     @State private var expanded = false
 
-    private var long: Bool { entry.text.count > 320 }
+    /// Heights of the text at 5 lines and in full, at the current width.
+    @State private var shownHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+
+    /// Offer Show more only when the 5-line limit hides text at this width.
+    private var long: Bool { expanded || fullHeight > shownHeight + 1 }
+
+    private func transcript(_ text: String) -> some View {
+        Text(text).font(.system(size: 15)).lineSpacing(4)
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(nsImage: AppIcons.icon(for: entry.bundleID)).resizable().frame(width: 32, height: 32)
             VStack(alignment: .leading, spacing: 10) {
-                Text(entry.text)
-                    .font(.system(size: 15)).lineSpacing(4).textSelection(.enabled)
+                transcript(entry.text).textSelection(.enabled)
                     .lineLimit(expanded ? nil : 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                    .background(alignment: .topLeading) {
+                        // Hidden full-length copy, measured to see whether the limit cuts anything.
+                        transcript(entry.text).fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .hidden()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                    }
                 HStack(spacing: 8) {
                     Group {
                         Text(entry.app).fontWeight(.medium)
@@ -794,5 +819,73 @@ struct RowAction: View {
         .foregroundStyle(destructive && hover ? AnyShapeStyle(Color.red) : AnyShapeStyle(.primary))
         .onHover { hover = $0 }
         .help(help)
+    }
+}
+
+/// "Clear…" menu above the transcripts. Asks once, with the count, before deleting.
+struct ClearHistoryMenu: View {
+    @EnvironmentObject var store: Store
+    /// Hours to clear. nil clears everything.
+    @State private var pending: Int??
+
+    private static let choices: [(title: String, hours: Int?)] = [
+        ("Last 24 hours", 24), ("Last 7 days", 24 * 7), ("All history", nil),
+    ]
+
+    var body: some View {
+        Menu {
+            ForEach(Self.choices, id: \.title) { c in
+                Button(c.title) { pending = .some(c.hours) }.disabled(store.count(withinHours: c.hours) == 0)
+            }
+        } label: {
+            Label("Clear", systemImage: "trash")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(.secondary)
+        .help("Delete transcripts")
+        .confirmationDialog(title, isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            Button("Delete", role: .destructive) {
+                if let hours = pending { store.clear(withinHours: hours) }
+                pending = nil
+            }
+        } message: {
+            Text("This cannot be undone.")
+        }
+    }
+
+    private var title: String {
+        guard let hours = pending else { return "" }
+        let n = store.count(withinHours: hours)
+        let what = n == 1 ? "1 transcript" : "\(n) transcripts"
+        switch hours {
+        case nil: return "Delete all \(what)?"
+        case 24?: return "Delete \(what) from the last 24 hours?"
+        default: return "Delete \(what) from the last 7 days?"
+        }
+    }
+}
+
+/// Shown after a single delete. Undo puts the transcript back where it was.
+struct UndoToast: View {
+    @EnvironmentObject var store: Store
+    let entry: Entry
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "trash").foregroundStyle(.secondary)
+            Text("Transcript deleted").font(.system(size: 13, weight: .medium))
+            Button("Undo") { store.undoDelete() }
+                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Brand.violet)
+                .keyboardShortcut("z", modifiers: .command)
+            Button { store.dismissUndo() } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)) }
+                .buttonStyle(.plain).foregroundStyle(.secondary).help("Dismiss")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.primary.opacity(0.1)))
+        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }

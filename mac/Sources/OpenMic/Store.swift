@@ -32,8 +32,51 @@ final class Store: ObservableObject {
     var fileURL: URL { url }
 
     func add(_ e: Entry) { entries.insert(e, at: 0); save() }
-    func delete(_ e: Entry) { entries.removeAll { $0.id == e.id }; save() }
-    func clear() { entries.removeAll(); save() }
+    /// The last single delete, kept until the undo toast closes or another delete replaces it.
+    @Published private(set) var undoable: (entry: Entry, index: Int)?
+    private var undoToken = UUID()
+    static let undoSeconds: TimeInterval = 6
+
+    func delete(_ e: Entry) {
+        guard let i = entries.firstIndex(where: { $0.id == e.id }) else { return }
+        entries.remove(at: i)
+        save()
+        undoable = (e, i)
+        let token = UUID()
+        undoToken = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + Store.undoSeconds) { [weak self] in
+            guard let self, self.undoToken == token else { return }
+            self.undoable = nil
+        }
+    }
+
+    func undoDelete() {
+        guard let (e, i) = undoable else { return }
+        entries.insert(e, at: min(i, entries.count))
+        undoable = nil
+        save()
+    }
+
+    func dismissUndo() { undoable = nil }
+
+    /// Transcripts dictated in the last `hours`. nil counts all of them.
+    func count(withinHours hours: Int?) -> Int {
+        guard let hours else { return entries.count }
+        let cutoff = Date().addingTimeInterval(-Double(hours) * 3600)
+        return entries.filter { $0.date >= cutoff }.count
+    }
+
+    /// Deletes transcripts from the last `hours`. nil deletes all of them.
+    func clear(withinHours hours: Int? = nil) {
+        if let hours {
+            let cutoff = Date().addingTimeInterval(-Double(hours) * 3600)
+            entries.removeAll { $0.date >= cutoff }
+        } else {
+            entries.removeAll()
+        }
+        undoable = nil
+        save()
+    }
 
     /// Deletes transcripts older than `days`. 0 keeps everything.
     func purge(olderThanDays days: Int) {
