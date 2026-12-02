@@ -453,7 +453,6 @@ struct HistoryView: View {
                         Text(app).appFont(size: 26, weight: .bold)
                     }
                     Spacer(minLength: 0)
-                    if !store.entries.isEmpty { ClearHistoryMenu() }
                 }
                 .padding(.bottom, wide && app == nil ? 0 : 12)
                 if filtered.isEmpty {
@@ -470,6 +469,8 @@ struct HistoryView: View {
                                 Text(section.title).appFont(size: 17, weight: .semibold)
                                 Text("\(section.entries.count)").appFont(size: 13).foregroundStyle(.secondary)
                                 Spacer()
+                                // On the first day's header line, so it lines up with "Today".
+                                if section.title == sections.first?.title { ClearHistoryMenu() }
                             }
                             .padding(.vertical, 10)
                             .background(.background)
@@ -840,12 +841,12 @@ struct ClearHistoryMenu: View {
                 Button(c.title) { pending = .some(c.hours) }.disabled(store.count(withinHours: c.hours) == 0)
             }
         } label: {
-            Label("Clear", systemImage: "trash")
+            Text("Clear history").appFont(size: 13, weight: .semibold).foregroundStyle(Brand.violet)
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
-        .appFont(size: 13, weight: .medium)
-        .foregroundStyle(.secondary)
         .help("Delete transcripts")
         .confirmationDialog(title, isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
             Button("Delete", role: .destructive) {
