@@ -158,13 +158,22 @@ struct SettingsScreen: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 230)
+            sidebar.frame(width: 250)
             Divider()
             if let page = nav.page {
-                page.view
-                    .frame(maxWidth: 640, maxHeight: .infinity, alignment: .top)
-                    .frame(maxWidth: .infinity)
-                    .id(page)
+                // Left-aligned under a page title, like the dashboard. Width capped so rows stay readable.
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(page.title).font(.system(size: 26, weight: .bold))
+                        .padding(.horizontal, 32).padding(.top, 24)
+                    page.view
+                        .font(.system(size: 14))
+                        .controlSize(.large)
+                        .scrollContentBackground(.hidden)
+                        .contentMargins(.horizontal, 12, for: .scrollContent)
+                }
+                .frame(maxWidth: 820, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(page)
             }
         }
     }
@@ -179,7 +188,7 @@ struct SettingsScreen: View {
                 .padding(.horizontal, 10).padding(.top, 16).padding(.bottom, 4)
             ForEach(SettingsPage.allCases) { p in
                 SidebarRow(title: p.title, on: nav.page == p) {
-                    Image(systemName: p.symbol).font(.system(size: 13)).foregroundStyle(Brand.violet)
+                    Image(systemName: p.symbol).font(.system(size: 13)).foregroundStyle(nav.page == p ? .primary : .secondary)
                 } action: { nav.page = p }
             }
             Spacer()
