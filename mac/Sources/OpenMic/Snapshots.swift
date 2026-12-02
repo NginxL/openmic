@@ -51,6 +51,7 @@ enum Snapshots {
         for (name, phase) in phases {
             save(Pill(phase: phase).environmentObject(ctl.meter).fixedSize().padding(20), name: name, dir: dir)
         }
+        Demo.render(to: URL(fileURLWithPath: dir).appendingPathComponent("demo.gif"))
         exit(0)
     }
 

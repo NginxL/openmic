@@ -32,6 +32,10 @@
 Press one key in any app and speak. Press it again, and the transcript is typed where your cursor is. Transcription runs through the dictation button in ChatGPT's web app, in a pinned background tab of your own logged-in Chrome. No API key, no subscription and no audio stored by this app.
 
 <p align="center">
+  <img src="docs/screenshots/demo.gif" width="720" alt="Tap Right Option, speak, tap again, and the transcript is pasted into a new email">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/panel.png" width="340" alt="Menu bar panel">
   &nbsp;&nbsp;
   <img src="docs/screenshots/panel-recording.png" width="340" alt="Menu bar panel while recording">
