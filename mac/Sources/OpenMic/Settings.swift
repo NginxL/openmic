@@ -150,6 +150,7 @@ final class MainNav: ObservableObject {
 /// The sidebar shows at every window width, since settings pages need less room than history.
 struct SettingsScreen: View {
     @ObservedObject private var nav = MainNav.shared
+    @ObservedObject private var zoom = Zoom.shared
 
     var body: some View {
         HStack(spacing: 0) {
@@ -162,8 +163,10 @@ struct SettingsScreen: View {
                         Text(page.title).appFont(size: 26, weight: .bold)
                         page.view
                     }
-                    .padding(.horizontal, 32).padding(.vertical, 24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // A column up to 960pt (scaled by zoom), centered, with at least 48pt each side.
+                    .frame(maxWidth: 960 * zoom.level, alignment: .leading)
+                    .padding(.horizontal, 48).padding(.vertical, 24)
+                    .frame(maxWidth: .infinity)
                 }
                 .appFont(size: 14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
