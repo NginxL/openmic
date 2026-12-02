@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-02
+
 ### Added
 - Zoom for the main window: ⌘= and ⌘− step from 80% to 150% in 10% steps, ⌘0 returns to 100%. A toast shows the level with a Reset button. The level is remembered. Also in the View menu.
 - Undo after deleting a transcript. A toast offers Undo, or ⌘Z, for 6 seconds.
