@@ -18,6 +18,7 @@ enum Key {
     static let maxMinutes = "maxMinutes"
     static let retentionDays = "retentionDays"    // 0 = keep forever
     static let escDuringTranscribing = "escDuringTranscribing"
+    static let enterStops = "enterStops"
 }
 
 enum Prefs {
@@ -27,7 +28,7 @@ enum Prefs {
     static let generalKeys = [
         Key.appearance, Key.hotkey, Key.sounds, Key.showPill, Key.showStartingPill, Key.pillPosition,
         Key.notchIsland, Key.pillWithIsland, Key.islandOnExternal,
-        Key.autoPaste, Key.restoreClipboard, Key.maxMinutes, Key.escDuringTranscribing,
+        Key.autoPaste, Key.restoreClipboard, Key.maxMinutes, Key.escDuringTranscribing, Key.enterStops,
     ]
 
     static func restoreGeneralDefaults() {
@@ -37,7 +38,7 @@ enum Prefs {
     static func register() {
         d.register(defaults: [
             Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: false, Key.pillPosition: "bottom", Key.pillWithIsland: false, Key.islandOnExternal: false,
-            Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false,
+            Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false, Key.enterStops: false,
         ])
     }
     static var sounds: Bool { d.bool(forKey: Key.sounds) }
@@ -51,6 +52,7 @@ enum Prefs {
     static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
     static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
     static var escDuringTranscribing: Bool { d.bool(forKey: Key.escDuringTranscribing) }
+    static var enterStops: Bool { d.bool(forKey: Key.enterStops) }
     static var retentionDays: Int { d.integer(forKey: Key.retentionDays) }
     static var hotkey: HotkeyChoice { HotkeyChoice(rawValue: d.string(forKey: Key.hotkey) ?? "") ?? .rightOption }
 
@@ -130,6 +132,7 @@ struct GeneralPane: View {
     @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
     @AppStorage(Key.maxMinutes) private var maxMinutes = 4
     @AppStorage(Key.escDuringTranscribing) private var escDuringTranscribing = false
+    @AppStorage(Key.enterStops) private var enterStops = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
 
@@ -165,6 +168,10 @@ struct GeneralPane: View {
                 Toggle(isOn: $escDuringTranscribing) {
                     Text("Esc also cancels while transcribing")
                     Text("Esc always cancels a recording. With this on, it also throws away a transcript that is still on its way.")
+                }
+                Toggle(isOn: $enterStops) {
+                    Text("Enter stops and pastes")
+                    Text("While recording, Return stops and pastes the transcript. Return does not reach the app you are typing in.")
                 }
                 Toggle("Play sounds", isOn: $sounds)
                 Toggle("Show floating pill", isOn: $showPill)

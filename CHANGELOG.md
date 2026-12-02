@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 - Undo after deleting a transcript. A toast offers Undo, or ⌘Z, for 6 seconds.
+- Setting "Enter stops and pastes", off by default. While recording, Return stops and pastes, and the app you type in does not receive it. Shift+Return and other modified Returns pass through.
 - A Clear menu above the history list deletes the last 24 hours, the last 7 days or all history, after one confirmation with the count.
 
 ### Fixed
