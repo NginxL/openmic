@@ -69,7 +69,7 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 
 **Settings**
 
-<img src="docs/screenshots/settings-general.png" width="420" alt="Settings window">
+<img src="docs/screenshots/settings-general.png" width="760" alt="Settings in the main window">
 
 ## How it works
 
@@ -103,6 +103,8 @@ The menu bar app owns the hotkey, the pill, pasting and history. The extension i
 ## Install
 
 **Download.** Get the DMG from the [website](https://oddvectors.github.io/openmic/) or the [latest release](https://github.com/oddvectors/openmic/releases/latest) and drag OpenMic into Applications. OpenMic is not notarized, so macOS blocks the first launch. Open System Settings › Privacy & Security and click Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/OpenMic.app`. A setup window then walks you through the Chrome extension and ChatGPT.
+
+<img src="docs/screenshots/onboarding.png" width="460" alt="Setup window with four steps">
 
 **Terminal.** This installs the latest release without the first-launch block:
 

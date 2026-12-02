@@ -13,6 +13,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Changed
 - Settings open inside the main window instead of a separate window. The sidebar has a Settings row at the bottom. ⌘, and the gear buttons open it.
 - Settings have 5 pages instead of 4 tabs. General holds the dictation key, Enter and Esc, auto-stop, pasting, sounds, appearance and launch at login. Pill and notch, Dictionary and History follow. About shows the version, connection status, the trusted extension and Restore defaults. Clear all history moved to the Clear menu.
+- Settings switches use the brand gradient.
+- README screenshots regenerated with richer sample data. `scripts/screenshots.sh` now also backs up and restores your preferences, and renders Settings with defaults.
 - Pill position and "Starting mic" options show only when the pill is on.
 
 ### Fixed

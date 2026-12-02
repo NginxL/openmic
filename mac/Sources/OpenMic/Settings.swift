@@ -269,7 +269,7 @@ extension SettingsRow where Control == AnyView {
     /// A row with a switch.
     static func toggle(_ title: String, note: String? = nil, first: Bool = false, isOn: Binding<Bool>) -> SettingsRow {
         SettingsRow(title: title, note: note, first: first) {
-            AnyView(Toggle("", isOn: isOn).labelsHidden().toggleStyle(.switch))
+            AnyView(Toggle("", isOn: isOn).labelsHidden().toggleStyle(BrandSwitch()))
         }
     }
 }
@@ -334,7 +334,7 @@ struct GeneralPane: View {
                     .onChange(of: appearance) { Prefs.applyAppearance() }
                 }
                 SettingsRow(title: "Launch at login", note: loginError, noteColor: .orange) {
-                    Toggle("", isOn: $launchAtLogin).labelsHidden().toggleStyle(.switch)
+                    Toggle("", isOn: $launchAtLogin).labelsHidden().toggleStyle(BrandSwitch())
                         .onChange(of: launchAtLogin) { _, on in setLogin(on) }
                 }
             }
@@ -389,7 +389,7 @@ struct IndicatorsPane: View {
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Capsule().fill(Color.orange.opacity(0.15)))
-                        Toggle("", isOn: $notchIsland).labelsHidden().toggleStyle(.switch)
+                        Toggle("", isOn: $notchIsland).labelsHidden().toggleStyle(BrandSwitch())
                     }
                 }
                 if notchIsland {
@@ -519,5 +519,28 @@ struct AboutPane: View {
         } message: {
             Text("History, the dictionary and launch at login stay as they are.")
         }
+    }
+}
+
+/// Switch in the brand gradient. Draws the same in an inactive window and in README screenshots,
+/// where the system switch turns gray.
+struct BrandSwitch: ToggleStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            Capsule()
+                .fill(configuration.isOn ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color.primary.opacity(0.15)))
+                .frame(width: 40, height: 24)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle().fill(.white).shadow(color: .black.opacity(0.2), radius: 1, y: 1)
+                        .frame(width: 20, height: 20).padding(2)
+                }
+                .animation(.easeOut(duration: 0.15), value: configuration.isOn)
+                .opacity(enabled ? 1 : 0.5)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(configuration.isOn ? "On" : "Off")
     }
 }
