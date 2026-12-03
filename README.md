@@ -6,7 +6,7 @@
 
 <p align="center">
   Free, open-source push-to-talk dictation for macOS that uses the voice input in your own ChatGPT account.<br>
-  A free alternative to paid dictation apps such as Wispr Flow and Superwhisper.
+  Works with a free ChatGPT account. A free alternative to Wispr Flow and Superwhisper.
 </p>
 
 <p align="center">
@@ -27,13 +27,13 @@
   <a href="https://github.com/oddvectors/openmic/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/oddvectors/openmic?include_prereleases&label=release&color=6a45ff"></a>
 </p>
 
----
-
-Press one key in any app and speak. Press it again, and the transcript is typed where your cursor is. Transcription runs through the dictation button in ChatGPT's web app, in a pinned background tab of your own logged-in Chrome. No API key, no subscription and no audio stored by this app.
-
 <p align="center">
   <img src="docs/screenshots/demo.gif" width="720" alt="Tap Right Option, speak, tap again, and the transcript is pasted into a new email">
 </p>
+
+---
+
+Press one key in any app and speak. Press it again, and the transcript is typed where your cursor is. Transcription runs through the dictation button in ChatGPT's web app, in a pinned background tab of your own logged-in Chrome. No API key, no subscription and no audio stored by this app.
 
 <p align="center">
   <img src="docs/screenshots/panel.png" width="340" alt="Menu bar panel">
@@ -43,6 +43,23 @@ Press one key in any app and speak. Press it again, and the transcript is typed 
 
 > [!IMPORTANT]
 > This is an unofficial personal project. It is not affiliated with or endorsed by OpenAI. It automates the ChatGPT web interface for one user at human pace, which may conflict with OpenAI's terms of use. Use it at your own risk.
+
+## Quick start
+
+1. Download the DMG from the [latest release](https://github.com/oddvectors/openmic/releases/latest) and drag OpenMic into Applications.
+2. OpenMic is not notarized yet, so allow the first launch: `xattr -dr com.apple.quarantine /Applications/OpenMic.app`
+3. Open OpenMic. The setup window installs the Chrome extension and connects your ChatGPT tab.
+4. Tap Right Option, speak, and tap it again.
+
+Full details, a one-line Terminal installer and build-from-source steps are in [Install](#install).
+
+## How it compares
+
+| | OpenMic | Wispr Flow | Superwhisper |
+|---|:---:|:---:|:---:|
+| Every feature free, no paid plan | ✅ | ❌ | ❌ |
+| Open source (MIT) | ✅ | ❌ | ❌ |
+| Uses the ChatGPT account you already have | ✅ | ❌ | ❌ |
 
 ## Features
 
@@ -228,7 +245,7 @@ After editing the extension, click the reload icon on its card in `chrome://exte
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Issues labeled [good first issue](https://github.com/oddvectors/openmic/labels/good%20first%20issue) are a good place to start.
 
 ## License
 
