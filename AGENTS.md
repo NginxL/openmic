@@ -23,7 +23,7 @@ App to extension: `{cmd: start|stop|cancel, sid}`. Extension to app: `{event: op
 - `scripts/make-dmg.sh`: build `dist/OpenMic-<version>.dmg` with the drag-to-Applications window. Finder asks once for Automation access.
 - `scripts/get.sh`: the curl one-line installer users run. It reads the newest release's DMG.
 - `scripts/screenshots.sh`: regenerate `docs/screenshots` with sample data.
-- Check JS with `node --check extension/*.js`. There are no automated tests. Verify with one real dictation.
+- Check JS with `node --check extension/*.js`. Run unit tests with `(cd mac && swift test)`. They cover the Dictionary rules in `Replacements.swift` only, so also verify with one real dictation.
 
 ## Gotchas
 - After an extension change, the owner must click reload in `chrome://extensions` and reload the ChatGPT tab. Say so.
