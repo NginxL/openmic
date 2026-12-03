@@ -57,13 +57,9 @@ Full details, a one-line Terminal installer and build-from-source steps are in [
 
 | | OpenMic | Wispr Flow | Superwhisper |
 |---|:---:|:---:|:---:|
-| Free, with no word limits | ✅ | ❌ | ❌ |
+| Every feature free, no paid plan | ✅ | ❌ | ❌ |
 | Open source (MIT) | ✅ | ❌ | ❌ |
-| Works with a free ChatGPT account | ✅ | ❌ | ❌ |
-| No model downloads, light on CPU and RAM | ✅ | ✅ | ❌ |
-| Transcripts stay on your Mac, no analytics | ✅ | ❌ | ✅ |
-
-Everything you pay a subscription for, at no cost, using the ChatGPT account you already have.
+| Uses the ChatGPT account you already have | ✅ | ❌ | ❌ |
 
 ## Features
 
