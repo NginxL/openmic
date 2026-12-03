@@ -56,15 +56,14 @@ Full details, a one-line Terminal installer and build-from-source steps are in [
 ## How it compares
 
 | | OpenMic | Wispr Flow | Superwhisper |
-|---|---|---|---|
-| Cost | Free | Paid subscription | Paid subscription |
-| Open source | Yes, MIT | No | No |
-| Transcription | ChatGPT, through your account | Cloud | Local models |
-| Works offline | No | No | Yes |
-| Needs Chrome | Yes | No | No |
-| Notarized | Not yet | Yes | Yes |
+|---|:---:|:---:|:---:|
+| Free, with no word limits | ✅ | ❌ | ❌ |
+| Open source (MIT) | ✅ | ❌ | ❌ |
+| Works with a free ChatGPT account | ✅ | ❌ | ❌ |
+| No model downloads, light on CPU and RAM | ✅ | ✅ | ❌ |
+| Transcripts stay on your Mac, no analytics | ✅ | ❌ | ✅ |
 
-OpenMic is the free option if you already use ChatGPT. The paid apps are more polished, and Superwhisper keeps audio on your Mac.
+Everything you pay a subscription for, at no cost, using the ChatGPT account you already have.
 
 ## Features
 
