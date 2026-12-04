@@ -15,6 +15,7 @@ enum Key {
     static let pillPosition = "pillPosition"
     static let autoPaste = "autoPaste"
     static let restoreClipboard = "restoreClipboard"
+    static let removeFillerWords = "removeFillerWords"
     static let maxMinutes = "maxMinutes"
     static let retentionDays = "retentionDays"    // 0 = keep forever
     static let escDuringTranscribing = "escDuringTranscribing"
@@ -29,7 +30,7 @@ enum Prefs {
     static let generalKeys = [
         Key.appearance, Key.hotkey, Key.sounds, Key.showPill, Key.showStartingPill, Key.pillPosition,
         Key.notchIsland, Key.pillWithIsland, Key.islandOnExternal,
-        Key.autoPaste, Key.restoreClipboard, Key.maxMinutes, Key.escDuringTranscribing, Key.enterStops,
+        Key.autoPaste, Key.restoreClipboard, Key.removeFillerWords, Key.maxMinutes, Key.escDuringTranscribing, Key.enterStops,
     ]
 
     static func restoreGeneralDefaults() {
@@ -39,7 +40,7 @@ enum Prefs {
     static func register() {
         d.register(defaults: [
             Key.appearance: "system", Key.hotkey: "rightOption", Key.sounds: true, Key.showPill: true, Key.showStartingPill: false, Key.notchIsland: false, Key.pillPosition: "bottom", Key.pillWithIsland: false, Key.islandOnExternal: false,
-            Key.autoPaste: true, Key.restoreClipboard: true, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false, Key.enterStops: false,
+            Key.autoPaste: true, Key.restoreClipboard: true, Key.removeFillerWords: false, Key.maxMinutes: 4, Key.retentionDays: 0, Key.escDuringTranscribing: false, Key.enterStops: false,
         ])
     }
     static var sounds: Bool { d.bool(forKey: Key.sounds) }
@@ -51,6 +52,7 @@ enum Prefs {
     static var pillPosition: String { d.string(forKey: Key.pillPosition) ?? "bottom" }
     static var autoPaste: Bool { d.bool(forKey: Key.autoPaste) }
     static var restoreClipboard: Bool { d.bool(forKey: Key.restoreClipboard) }
+    static var removeFillerWords: Bool { d.bool(forKey: Key.removeFillerWords) }
     static var maxRecording: TimeInterval { TimeInterval(max(1, d.integer(forKey: Key.maxMinutes)) * 60) }
     static var escDuringTranscribing: Bool { d.bool(forKey: Key.escDuringTranscribing) }
     static var enterStops: Bool { d.bool(forKey: Key.enterStops) }
@@ -282,6 +284,7 @@ struct GeneralPane: View {
     @AppStorage(Key.enterStops) private var enterStops = false
     @AppStorage(Key.autoPaste) private var autoPaste = true
     @AppStorage(Key.restoreClipboard) private var restoreClipboard = true
+    @AppStorage(Key.removeFillerWords) private var removeFillerWords = false
     @AppStorage(Key.sounds) private var sounds = true
     @AppStorage(Key.appearance) private var appearance = "system"
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -321,6 +324,9 @@ struct GeneralPane: View {
                                    note: "OpenMic pastes through the clipboard. This puts back what you had copied before.",
                                    isOn: $restoreClipboard)
                     .disabled(!autoPaste).opacity(autoPaste ? 1 : 0.5)
+                SettingsRow.toggle("Remove filler words",
+                                   note: "Removes whole words “um”, “uh”, “erm” and “uhm”, then tidies adjacent commas and spaces.",
+                                   isOn: $removeFillerWords)
             }
             SettingsGroup(title: "App") {
                 SettingsRow.toggle("Play sounds", first: true, isOn: $sounds)

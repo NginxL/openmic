@@ -33,6 +33,30 @@ enum Replacements {
                                                withTemplate: NSRegularExpression.escapedTemplate(for: r.to))
         }
     }
+
+    /// Applies the optional filler-word pass after the user's dictionary rules.
+    static func processTranscript(_ text: String, rules: [Rule], removeFillers: Bool) -> String {
+        let processed = apply(rules, to: text)
+        return removeFillers ? Replacements.removeFillers(from: processed) : processed
+    }
+
+    /// Removes only the fillers named in the issue, leaving words such as "umbrella" intact.
+    static func removeFillers(from text: String) -> String {
+        let rules = ["um", "uh", "erm", "uhm"].map { Rule(from: $0, to: "") }
+        var out = apply(rules, to: text)
+        out = replace(#"[ \t]+"#, in: out, with: " ")
+        out = replace(#"[ \t]+([,.;:!?])"#, in: out, with: "$1")
+        out = replace(#"(?:,[ \t]*){2,}"#, in: out, with: ", ")
+        out = replace(#"^[ \t]*[,;:][ \t]*"#, in: out, with: "")
+        out = replace(#",[ \t]*([.!?])"#, in: out, with: "$1")
+        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func replace(_ pattern: String, in text: String, with template: String) -> String {
+        guard let re = try? NSRegularExpression(pattern: pattern) else { return text }
+        let range = NSRange(text.startIndex..., in: text)
+        return re.stringByReplacingMatches(in: text, range: range, withTemplate: template)
+    }
 }
 
 /// Dictionary rules, saved as JSON next to the history file.

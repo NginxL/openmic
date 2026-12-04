@@ -35,6 +35,29 @@ final class ReplacementsTests: XCTestCase {
     func testEmptyRuleIsSkipped() {
         XCTEqual(Replacements.apply([Rule(from: " ", to: "x")], to: "a b"), "a b")
     }
+
+    func testFillerPassOffLeavesTranscriptUnchanged() {
+        let raw = "So, um, I think uh this works."
+        XCTAssertEqual(Replacements.processTranscript(raw, rules: [], removeFillers: false), raw)
+    }
+
+    func testFillerPassRemovesWholeWordsAndTidiesCommas() {
+        let raw = "So, um, I think uh the umbrella is useful."
+        XCTAssertEqual(
+            Replacements.processTranscript(raw, rules: [], removeFillers: true),
+            "So, I think the umbrella is useful."
+        )
+    }
+
+    func testFillerPassHandlesEveryFillerAndSentenceEdges() {
+        for filler in ["um", "uh", "erm", "uhm"] {
+            XCTAssertEqual(
+                Replacements.processTranscript("\(filler.capitalized), I think, \(filler).", rules: [], removeFillers: true),
+                "I think.",
+                "filler: \(filler)"
+            )
+        }
+    }
 }
 
 private func XCTEqual(_ a: String, _ b: String, file: StaticString = #filePath, line: UInt = #line) {

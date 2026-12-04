@@ -368,7 +368,11 @@ final class Controller: ObservableObject {
             }
         case "done":
             let raw = (m["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let text = RuleStore.shared.apply(to: raw)
+            let text = Replacements.processTranscript(
+                raw,
+                rules: RuleStore.shared.rules,
+                removeFillers: Prefs.removeFillerWords
+            )
             let secs = startedAt.map { Date().timeIntervalSince($0) } ?? 0
             guard !text.isEmpty else { return fail("No speech detected") }
             store.add(Entry(id: UUID(), date: Date(), text: text, seconds: secs,

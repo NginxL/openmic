@@ -4,6 +4,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+- Optional "Remove filler words" setting, off by default, removes whole-word "um", "uh", "erm" and "uhm" before a transcript is pasted and saved.
+
 ## [0.8.0] - 2026-12-02
 
 ### Added
